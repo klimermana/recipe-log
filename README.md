@@ -1,0 +1,92 @@
+# Recipe Log
+
+A local kitchen notebook for macOS 15 and newer. Keep each cook as a batch, compare the results, and choose a preferred starting point for the next one.
+
+## Run on a Mac
+
+Open `RecipeLog.xcodeproj` in Xcode, select RecipeLog and My Mac, then press ⌘R. The project uses Swift 6, has no external dependencies and was built with Xcode 26.1.1. For a release build from the repository root, run
+
+```sh
+xcodebuild -project RecipeLog.xcodeproj -scheme RecipeLog -configuration Release \
+  -destination 'platform=macOS' -derivedDataPath DerivedData build
+open DerivedData/Build/Products/Release/RecipeLog.app
+```
+
+Quit any running copy before opening a rebuilt app. If an older build hangs on launch, use ⌥⌘Esc to quit RecipeLog, then open the Release build above. Leave the library in Application Support intact.
+
+## Log your first batch
+
+1. Press ⌘N, name the recipe and enter its yield, for example 2 jars. Enter a quantity, pick a unit, and add the ingredient and preparation. Choose No unit for counts or an amount like “to taste.” Changing the unit does not convert the quantity. Existing units outside the list remain visible. Tab through a row and press Return in Prep to add another.
+2. Choose **Method**. In a step, type `Heat @oil` and choose an ingredient. Click the green ingredient amount to change its share. Enter a fraction such as `1/3`, choose a preset, or use Rest to assign the unused portion. For example, ⅔ of 150 ml shows **⅔ · 100 ml peanut oil** in the editor. The share scales with the batch. Choose Remove link to delete a duplicate occurrence.
+3. Open **Notes** for cooking notes, ideas for next time and dated tastings. Click a selected star again to clear the rating. Use **Add Tasting** as the batch ages.
+4. Complete the batch. The first completed batch becomes preferred. Use ⇧⌘N for a new batch from the preferred version, or ⌘D to copy the selected batch. Use ⇧⌘C to compare any pair.
+5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate draft. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
+
+## Manage batches
+
+**Progress** uses the most recent rated tasting for each completed batch. Ratings are optional. **New Batch** copies the preferred batch, falling back to the last batch if none is preferred. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** appears above the new batch for reference.
+
+Right-click a batch or choose **More → Delete Batch…** and review the confirmation. Deleting the preferred batch promotes the latest remaining completed batch if available. Deleting the only batch keeps the recipe with a fresh blank draft. Existing batches keep their numbers. Use ⌘Z before switching recipes to undo.
+
+## Organize ingredients
+
+Use **Add Group** above the ingredient list for sections such as “Levain” and “Final dough.” Edit the heading directly and add ingredients beneath it. Drag a header’s handle to move the whole section. Removing a header sends its rows to Ungrouped.
+
+Click the circles or ⌘-click to toggle individual rows. ⇧-click selects a range. Drag the three-line grip beside a selected ingredient to move all selected rows, or choose **Move to → New Group** or an existing group. The line shows where the rows will land. Drop on a header to move rows to the start of that group, on the upper or lower half of a row to insert before or after it, or on Add Ingredient to append. Dragging a group header moves the entire group. Hover over toolbar icons for help. Reordering keeps linked instructions intact. ⌘Z undoes a move.
+
+## Keyboard shortcuts
+
+In ingredient and method `@` suggestions, press ↓ to highlight the first result or ↑ to start at the last. Use either arrow to move, Return to accept, or Escape to dismiss without changing the text. Tab keeps moving between fields.
+
+Use ⌘F to search, ⌘Z and ⇧⌘Z for undo and redo, and ⌘P to print with or without notes.
+
+## Cooking timers
+
+In Read mode, click an underlined duration in a method step. For a range such as 15–20 minutes the timer runs once for 15 minutes. Hover over the instruction to see the duration before starting. Click the same time again to see its existing countdown. The timer button beside the recipe tabs opens a popover showing the batch, step and instruction across recipes. Timers keep running if you close the popover or delete the batch. Pause, resume, cancel or add a minute. Dismiss a finished timer before starting it again.
+
+Recipe Log beeps when a timer expires and requests Dock attention if the app is inactive. Keep the app running for live alerts. Timers and their instruction snapshots are saved in local app preferences, outside recipe backups. After sleep or relaunch, expired timers are marked done when the app resumes.
+
+## Agent-assisted methods
+
+The project-local [Recipe Log skill](skills/recipe-log/SKILL.md) includes a read-only library inspector and a method file generator. Give an agent that path to use it. Choose **File → Import Method…** to fill one blank method from a generated `.method.json` file. The app checks the saved recipe, batch and ingredient rows before importing and opens the Method tab. Use ⌘Z to undo. Method files contain personal recipe data and are excluded from source control.
+
+## Storage and backups
+
+SwiftData stores a local versioned record per recipe with searchable summary fields and an encoded batch history. The app autosaves after a short pause and flushes changes on recipe switches and deactivation. iCloud and AI are disabled. Future sync requires enabling CloudKit capabilities, testing migration and resolving concurrent edits to a recipe.
+
+Use File → Export Library to save a versioned JSON backup. Restore Library validates the backup and asks before replacing the entire library. Export the current library first. Keep exports and method files outside the project. The default export name is `Recipe Log.json`. Renamed backups may fall outside the ignore rules.
+
+## Development
+
+See [HANDOFF.md](HANDOFF.md) for the current verification status, architecture and remaining desktop checks.
+
+The Xcode target compiles the files in `App/` and `Sources/RecipeCore/` directly. Swift Package Manager exposes the same core as a library for tests and builds a command-line launchable Mac executable. Tests in `Tests/RecipeCoreTests/` use Swift Testing. Use a temporary store or `Library(memory: true)` for persistence tests. Follow the four-space indentation and 110-column line length in `.swift-format`. Run these checks from the repository root.
+
+```sh
+xcrun swift-format format --in-place --recursive App Sources Tests Package.swift
+xcrun swift-format lint --strict --recursive App Sources Tests Package.swift
+swift test
+BENCHMARK=1 swift test -c release
+```
+
+## Ingredient catalog
+
+Ingredient search ranks exact matches, name prefixes, word prefixes and substrings ahead of fuzzy results. Starting at four characters, a query can have one missing, extra, replaced or transposed character. Seven or more characters allow two edits. For example, both `canol` and `canloa` find Canola oil. Recent ingredients break ties.
+
+The offline catalog in `Sources/RecipeCore/Resources/Ingredients.txt` is hand-curated, with aliases separated by pipes. To expand it, extract `food.csv` from the [USDA FoodData Central SR Legacy CSV download](https://fdc.nal.usda.gov/download-datasets/) and run `python3 Tools/import_ingredients.py /path/to/food.csv`. Review the added names for food-specific terminology and duplicates. USDA publishes its data under [CC0](https://fdc.nal.usda.gov/api-guide/). No network access is needed at runtime.
+
+## Performance baseline
+
+On this Apple silicon Mac with macOS 15.7.7, a release test generated 500 recipes, 5,000 batches and 100,000 ingredient rows. It queried a catalog with 10,000 additional entries and measured 200 samples per operation.
+
+| Operation | p95, ms | Target, ms |
+| --- | ---: | ---: |
+| Decode a recipe from a fetched record | 0.381 | 50 |
+| Ingredient search (`pep`) | 3.843 | 20 |
+| Fuzzy search (`canloa oli`) | 6.846 | 20 |
+| Update unit and prep in memory | 0.003 | 5 |
+| Scale quantities | 0.020 | 10 |
+| Duplicate in memory | 0.002 | 50 |
+| Compare | 0.045 | 50 |
+
+These timings exclude rendering and disk writes. For desktop validation, time cold launch to an interactive library (goal below 750 ms), use Instruments to inspect scrolling and switching recipes, and record idle CPU and energy impact after autosave. Repeat the same editing session to compare builds. Check light and dark appearance, keyboard navigation, VoiceOver, drag reordering and print preview.
