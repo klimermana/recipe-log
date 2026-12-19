@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+xcrun swift-format lint --strict --recursive App Sources Tests Package.swift
+swift build --build-tests -Xswiftc -warnings-as-errors
+swift test --skip-build
