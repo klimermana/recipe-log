@@ -230,6 +230,7 @@ struct Editor: View {
     @ViewBuilder func ingredients(_ scroll: ScrollViewProxy) -> some View {
         if j.edit {
             IngredientList(journal: j, batch: $b, scroll: scroll)
+            trackedValues
         } else {
             let sections = b.layout.sections
             ForEach(sections) { section in
@@ -251,6 +252,57 @@ struct Editor: View {
                             if !i.prep.isEmpty { Text(i.prep).foregroundStyle(.secondary) }
                         }
                     }
+                }
+            }
+            trackedValues
+        }
+    }
+    func addValue(_ value: TrackedValue) -> TrackedValue {
+        j.snapshot()
+        var value = value
+        value.id = j.recipe.nextKey
+        j.recipe.nextKey += 1
+        b.values.append(value)
+        return value
+    }
+    func updateValue(_ value: TrackedValue) {
+        guard let i = b.values.firstIndex(where: { $0.id == value.id }), b.values[i] != value else { return }
+        j.snapshot()
+        b.values[i] = value
+    }
+    @ViewBuilder var trackedValues: some View {
+        if j.edit || !b.values.isEmpty {
+            heading("Tracked values")
+        }
+        if j.edit {
+            if b.values.isEmpty {
+                Text(
+                    "Track a temperature, time or amount to compare it between batches. Or select one in a step and choose Track Value."
+                )
+                .foregroundStyle(.secondary)
+            }
+            ForEach($b.values) { $value in
+                HStack {
+                    TextField("Name", text: $value.name).textFieldStyle(.plain).font(.body.weight(.medium))
+                    ValueFields(value: $value)
+                    Button("Remove value", systemImage: "minus.circle") {
+                        let id = value.id
+                        j.snapshot()
+                        b.values.removeAll { $0.id == id }
+                    }.labelStyle(.iconOnly).buttonStyle(.borderless).help(
+                        "Stop tracking this value. Steps that still use it show a warning.")
+                }.controlSize(.small)
+            }
+            Button("Add Value", systemImage: "plus") {
+                _ = addValue(TrackedValue(0, kind: .temperature, "", "°F"))
+            }
+            .help("Track another temperature, time or amount")
+        } else {
+            ForEach(b.values) { value in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(value.label).monospacedDigit().bold().frame(width: 78, alignment: .trailing)
+                        .foregroundStyle(colors.paprika)
+                    Text(value.name).font(.headline)
                 }
             }
         }
@@ -313,7 +365,7 @@ struct Editor: View {
                             if let index = b.steps.firstIndex(where: { $0.id == updated.id }) {
                                 b.steps[index] = updated
                             }
-                        }), batch: b)
+                        }), batch: b, track: addValue, update: updateValue)
                 Menu("Step options", systemImage: "ellipsis") {
                     Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")
                     Button("Move Down") { moveStep(step.id, 1) }.help("Move this step later")
@@ -385,7 +437,11 @@ struct NameField: View {
 struct StepEditor: View {
     @Binding var step: Step
     let batch: Batch
+    let track: (TrackedValue) -> TrackedValue
+    let update: (TrackedValue) -> Void
     @State private var session = StepSession()
+    @State private var naming: (value: TrackedValue, range: NSRange, phrase: String)?
+    @State private var notice: String?
     @State private var mode = 0
     @State private var input = "½"
     @State private var dismissed: String?
@@ -406,7 +462,29 @@ struct StepEditor: View {
                     RoundedRectangle(cornerRadius: 7).stroke(.secondary.opacity(0.25)).allowsHitTesting(false)
                 }
                 .help("Type @ to insert an ingredient. Click a green amount to edit its portion.")
-            if let edit = session.editing, let original = Portion(edit.token),
+            if let naming {
+                ValuePanel(
+                    value: naming.value, title: "Track this value",
+                    save: { value in
+                        self.naming = nil
+                        guard session.text(at: naming.range) == naming.phrase else {
+                            notice = "The step changed. Select the phrase again and choose Track Value."
+                            return
+                        }
+                        session.insert(track(value), at: naming.range)
+                    }, cancel: { self.naming = nil })
+            } else if let edit = session.editing, edit.token.hasPrefix("[v"),
+                let value = batch.values.first(where: { $0.token == edit.token })
+            {
+                ValuePanel(
+                    value: value, title: "Tracked value",
+                    save: { changed in
+                        update(changed)
+                        session.editing = nil
+                    }, cancel: { session.editing = nil },
+                    detach: { session.detach(value, existing: edit) }
+                ).id(edit.id)
+            } else if let edit = session.editing, let original = Portion(edit.token),
                 let item = batch.ingredients.first(where: { $0.id == original.id })
             {
                 PortionPanel(
@@ -432,7 +510,30 @@ struct StepEditor: View {
                     }.labelsHidden().frame(width: 98).help(
                         "Choose all, a share of the total, or a measured amount")
                     if mode != 0 { TextField(mode == 1 ? "1/2" : "Quantity", text: $input).frame(width: 68) }
+                    Divider().frame(height: 14)
+                    Button("Track Value") {
+                        guard let (phrase, range) = session.selection(),
+                            let guess = TrackedValue.guess(0, from: phrase)
+                        else {
+                            notice = "Select a temperature, time or amount in this step first."
+                            return
+                        }
+                        notice = nil
+                        naming = (guess, range, phrase)
+                    }.help("Turn the selected temperature, time or amount into a value Compare can track")
+                    if !batch.values.isEmpty {
+                        Menu("Insert value") {
+                            ForEach(batch.values) { value in
+                                Button(
+                                    [value.name, value.label].filter { !$0.isEmpty }.joined(separator: " · ")
+                                ) {
+                                    session.insert(value)
+                                }.help("Insert this tracked value at the cursor")
+                            }
+                        }.fixedSize().help("Insert a tracked value at the cursor")
+                    }
                 }.controlSize(.small)
+                if let notice { Text(notice).font(.caption).foregroundStyle(.orange) }
             }
             if let q = session.query, dismissed != q {
                 let matches = batch.ingredients.filter {
@@ -447,6 +548,73 @@ struct StepEditor: View {
                 ).id(q)
             }
         }.onChange(of: session.query) { _, _ in dismissed = nil }
+    }
+}
+
+struct ValuePanel: View {
+    let title: String
+    let save: (TrackedValue) -> Void
+    let cancel: () -> Void
+    let detach: (() -> Void)?
+    @State private var value: TrackedValue
+    init(
+        value: TrackedValue, title: String, save: @escaping (TrackedValue) -> Void,
+        cancel: @escaping () -> Void, detach: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.save = save
+        self.cancel = cancel
+        self.detach = detach
+        _value = State(initialValue: value)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            HStack {
+                TextField("Name, such as Oil temperature", text: $value.name).frame(minWidth: 160)
+                ValueFields(value: $value)
+            }.controlSize(.small)
+            HStack {
+                if let detach {
+                    Button("Remove from step", role: .destructive) { detach() }.help(
+                        "Keep the text in the step but stop tracking it here")
+                }
+                Spacer()
+                Button("Cancel") { cancel() }.help("Leave the step unchanged")
+                Button("Save") { save(value) }.disabled(
+                    value.name.trimmingCharacters(in: .whitespaces).isEmpty
+                )
+                .buttonStyle(.borderedProminent).help("Save this tracked value")
+            }
+        }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+/// Value, kind and unit controls shared by the step panel and the tracked values list.
+struct ValueFields: View {
+    @Binding var value: TrackedValue
+    var body: some View {
+        TextField("Value", text: $value.value).frame(width: 70).monospacedDigit()
+        let units = value.kind.units
+        if !units.isEmpty {
+            Picker("Unit", selection: $value.unit) {
+                ForEach(units.contains(value.unit) ? units : [value.unit] + units, id: \.self) { Text($0) }
+            }.labelsHidden().fixedSize().help("Unit for this value")
+        } else if value.kind == .amount {
+            TextField("Unit", text: $value.unit).frame(width: 60)
+        }
+        Picker(
+            "Kind",
+            selection: Binding(
+                get: { value.kind },
+                set: { kind in
+                    value.kind = kind
+                    if !kind.units.isEmpty && !kind.units.contains(value.unit) { value.unit = kind.units[0] }
+                    if kind == .text { value.unit = "" }
+                })
+        ) {
+            ForEach(TrackedValue.Kind.allCases, id: \.self) { Text($0.rawValue.capitalized) }
+        }.labelsHidden().fixedSize().help("Temperature, time, amount or text")
     }
 }
 

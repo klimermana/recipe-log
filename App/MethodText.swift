@@ -41,7 +41,9 @@ struct StepInsertion {
 
 final class IngredientAttachment: NSTextAttachment {
     let token: String
-    @MainActor init(token: String, label: String) {
+    static let herb = NSColor(srgbRed: 0.28, green: 0.39, blue: 0.16, alpha: 1)
+    static let paprika = NSColor(srgbRed: 0.66, green: 0.27, blue: 0.13, alpha: 1)
+    @MainActor init(token: String, label: String, color: NSColor = herb) {
         self.token = token
         super.init(data: nil, ofType: nil)
         let string = NSAttributedString(
@@ -51,7 +53,7 @@ final class IngredientAttachment: NSTextAttachment {
             ])
         let size = NSSize(width: ceil(string.size().width) + 14, height: 21)
         let icon = NSImage(size: size, flipped: false) { rect in
-            NSColor(srgbRed: 0.28, green: 0.39, blue: 0.16, alpha: 1).setFill()
+            color.setFill()
             NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6).fill()
             string.draw(at: NSPoint(x: 7, y: 3))
             return true
@@ -115,6 +117,49 @@ struct PortionEdit: Identifiable {
     var query: String?
     var editing: PortionEdit?
     func replace(_ portion: Portion?, item: Ingredient?, existing: PortionEdit? = nil) {
+        if let portion, let item {
+            put(
+                NSAttributedString(
+                    attachment: IngredientAttachment(token: portion.token, label: portion.label(for: item))),
+                existing: existing)
+        } else {
+            put(NSAttributedString(string: ""), existing: existing)
+        }
+    }
+    /// Inserts at the given range, or replaces the current selection without consuming an @ query.
+    func insert(_ value: TrackedValue, at range: NSRange? = nil) {
+        guard let range = range ?? view?.selectedRange() else { return }
+        put(Self.chip(value), existing: nil, at: range)
+    }
+    func text(at range: NSRange) -> String? {
+        guard let view, NSMaxRange(range) <= view.attributedString().length else { return nil }
+        return view.attributedString().attributedSubstring(from: range).string
+    }
+    /// Swaps a value chip back to plain text, keeping the words in the step.
+    func detach(_ value: TrackedValue, existing: PortionEdit) {
+        put(NSAttributedString(string: value.label, attributes: MethodText.style), existing: existing)
+    }
+    static func chip(_ value: TrackedValue) -> NSAttributedString {
+        NSAttributedString(
+            attachment: IngredientAttachment(
+                token: value.token, label: value.label, color: IngredientAttachment.paprika))
+    }
+    /// The selected plain text, or nil when nothing is selected or it spans a chip.
+    func selection() -> (String, NSRange)? {
+        guard let view, !view.hasMarkedText() else { return nil }
+        let range = view.selectedRange()
+        guard range.length > 0, NSMaxRange(range) <= view.attributedString().length else { return nil }
+        let text = view.attributedString().attributedSubstring(from: range).string as NSString
+        guard !text.contains("\u{fffc}") else { return nil }
+        // Keep surrounding spaces in the step; only the phrase itself becomes the chip.
+        let inner = text.range(of: #"\S(.*\S)?"#, options: [.regularExpression])
+        guard inner.location != NSNotFound else { return nil }
+        return (
+            text.substring(with: inner),
+            NSRange(location: range.location + inner.location, length: inner.length)
+        )
+    }
+    private func put(_ content: NSAttributedString, existing: PortionEdit?, at explicit: NSRange? = nil) {
         guard let view, let storage = view.textStorage, !view.hasMarkedText() else { return }
         let range: NSRange
         if let existing {
@@ -123,15 +168,10 @@ struct PortionEdit: Identifiable {
                 (storage.attribute(.attachment, at: range.location, effectiveRange: nil)
                     as? IngredientAttachment)?.token == existing.token
             else { return }
+        } else if let explicit, NSMaxRange(explicit) <= storage.length {
+            range = explicit
         } else {
             range = StepInsertion(text: view.string, selection: view.selectedRange()).replacement
-        }
-        let content: NSAttributedString
-        if let portion, let item {
-            content = NSAttributedString(
-                attachment: IngredientAttachment(token: portion.token, label: portion.label(for: item)))
-        } else {
-            content = NSAttributedString(string: "")
         }
         view.window?.makeFirstResponder(view)
         guard view.shouldChangeText(in: range, replacementString: content.string) else { return }
@@ -153,6 +193,7 @@ struct MethodText: NSViewRepresentable {
         var updating = false
         var model: String?
         var items = [Ingredient]()
+        var values = [TrackedValue]()
         init(_ owner: MethodText) { self.owner = owner }
         func textDidChange(_ notification: Notification) {
             guard !updating, let view = notification.object as? MethodView else { return }
@@ -201,12 +242,22 @@ struct MethodText: NSViewRepresentable {
     func updateNSView(_ view: NSTextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.owner = self
-        guard coordinator.model != text || coordinator.items != batch.ingredients else { return }
+        guard
+            coordinator.model != text || coordinator.items != batch.ingredients
+                || coordinator.values != batch.values
+        else { return }
         coordinator.updating = true
         defer { coordinator.updating = false }
         let value = NSMutableAttributedString(string: text, attributes: Self.style)
-        for match in text.matches(of: /\[[0-9]+(?::[^\]]+)?\]/).reversed() {
+        for match in text.matches(of: /\[(v?)([0-9]+)(?::[^\]]+)?\]/).reversed() {
             let token = String(match.0)
+            if !match.1.isEmpty {
+                if let tracked = batch.values.first(where: { $0.id == Int(match.2) }) {
+                    value.replaceCharacters(
+                        in: NSRange(match.range, in: text), with: StepSession.chip(tracked))
+                }
+                continue
+            }
             guard let portion = Portion(token),
                 let ingredient = batch.ingredients.first(where: { $0.id == portion.id })
             else { continue }
@@ -222,6 +273,7 @@ struct MethodText: NSViewRepresentable {
         view.typingAttributes = Self.style
         coordinator.model = text
         coordinator.items = batch.ingredients
+        coordinator.values = batch.values
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 16 else { return nil }

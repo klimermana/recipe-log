@@ -46,6 +46,18 @@ func ramen(using broth: Recipe) -> Recipe {
     #expect(diff.summary == "Scaled 2×, Chicken broth")
     #expect(scaled.document(notes: false).contains("2 l Chicken broth · batch #1"))
 
+    let other = Recipe("Pork broth")
+    var swapped = dish.batches[0]
+    var pork = ComponentLink(recipe: other.id, batch: nil)
+    pork.batch = other.latest.id
+    pork.number = 2
+    swapped.ingredients[0].component = pork
+    let names = [stock.id: stock.name, other.id: other.name]
+    #expect(
+        Comparison(dish.batches[0], swapped, names: names).changes == [
+            "Chicken broth: Chicken broth #2 → Pork broth #2"
+        ])
+
     index.remove(dish.id)
     #expect(index.uses(of: stock.id, batch: stock.batches[1].id).isEmpty)
 }

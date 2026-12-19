@@ -175,3 +175,60 @@ func chili() -> Recipe {
     #expect(Comparison(a, b).summary == "peanut oil, shallots, sugar +2")
     #expect(Comparison(a, b).changed == ["peanut oil", "shallots", "sugar", "MSG", "Method"])
 }
+
+@Test func selectedPhrasesBecomeTypedValues() {
+    let oil = TrackedValue.guess(1, from: " 275°F ")
+    #expect(oil == TrackedValue(1, "Temperature", kind: .temperature, "275", "°F"))
+    #expect(TrackedValue.guess(1, from: "140 C")?.unit == "°C")
+    #expect(
+        TrackedValue.guess(1, from: "15–20 minutes") == TrackedValue(1, "Time", kind: .time, "15–20", "min"))
+    #expect(TrackedValue.guess(1, from: "1 1/2 hours")?.label == "1 1/2 hr")
+    #expect(TrackedValue.guess(1, from: "2 tbsp") == TrackedValue(1, "", kind: .amount, "2", "tbsp"))
+    #expect(TrackedValue.guess(1, from: "2 c") == TrackedValue(1, "", kind: .amount, "2", "c"))
+    #expect(TrackedValue.guess(1, from: "350 f")?.unit == "°F")
+    #expect(TrackedValue.guess(1, from: "180C")?.unit == "°C")
+    #expect(TrackedValue.guess(1, from: "350 degrees F")?.unit == "°F")
+    #expect(TrackedValue.guess(1, from: "3") == TrackedValue(1, "", kind: .amount, "3"))
+    #expect(TrackedValue.guess(1, from: "until golden") == TrackedValue(1, "", kind: .text, "until golden"))
+    #expect(TrackedValue.guess(1, from: "Add [2]") == nil)
+    #expect(TrackedValue.guess(1, from: "  ") == nil)
+}
+
+@Test func trackedValuesRenderInStepsAndDiffByIdentity() throws {
+    var r = chili()
+    r.batches[0].values = [
+        TrackedValue(4, "Oil temperature", kind: .temperature, "250", "°F"),
+        TrackedValue(5, "Steep", kind: .time, "20", "min"),
+    ]
+    r.batches[0].steps[0].text = "Heat [1:⅔] to [v4]. Add [2] and steep [v5]."
+    r.nextKey = 6
+    let a = r.batches[0]
+    #expect(
+        a.render(a.steps[0].text) == "Heat 100 ml peanut oil to 250°F. Add 35 g shallots and steep 20 min.")
+    #expect(CookingTime.find(in: a.render(a.steps[0].text)).map(\.seconds) == [1200])
+    #expect(a.render("[v9]") == "⚠ Missing value")
+    #expect(a.warnings.isEmpty)
+    var orphaned = a
+    orphaned.values.removeLast()
+    #expect(orphaned.warnings == ["A step uses a tracked value that was removed"])
+    #expect(a.scaled(2).values == a.values)
+    r.duplicate()
+    var b = r.latest
+    b.values[0].value = "275"
+    b.values.removeLast()
+    b.values.append(TrackedValue(6, "Toast", kind: .text, "until fragrant"))
+    let diff = Comparison(a, b)
+    #expect(
+        diff.changes == [
+            "− Steep 20 min", "Oil temperature: 250°F → 275°F", "+ Toast until fragrant",
+        ])
+    #expect(diff.summary == "Steep, Oil temperature, Toast")
+    #expect(
+        b.document(notes: false).contains("TRACKED VALUES\nOil temperature: 275°F\nToast: until fragrant"))
+    r.batches[1] = b
+    r.nextKey = 7
+    let restored = try Backup.read(JSONEncoder().encode(Backup([r])))
+    #expect(restored.recipes == [r])
+    r.nextKey = 6
+    #expect(throws: (any Error).self) { try Backup.read(JSONEncoder().encode(Backup([r]))) }
+}

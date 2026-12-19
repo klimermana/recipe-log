@@ -92,7 +92,7 @@ struct CompareView: View {
             {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ChangeList(diff: Comparison(a, b))
+                        ChangeList(diff: Comparison(a, b, names: j.components.names))
                         Divider()
                         HStack(alignment: .top, spacing: 18) {
                             Text(a.document(notes: true)).frame(maxWidth: .infinity, alignment: .leading)
@@ -129,7 +129,7 @@ struct HistorySheet: View {
                         Text(b.label).font(.headline)
                         if let base = j.recipe.base(of: b) {
                             Text("Changes from #\(base.number)").font(.caption).foregroundStyle(.secondary)
-                            ChangeList(diff: Comparison(base, b))
+                            ChangeList(diff: Comparison(base, b, names: j.components.names))
                         }
                         ForEach(b.tastings.filter { !$0.notes.isEmpty }.sorted { $0.date < $1.date }) { t in
                             Text(t.date.formatted(date: .abbreviated, time: .omitted) + "   " + t.notes)

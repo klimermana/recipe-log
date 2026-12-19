@@ -38,6 +38,12 @@ Click the circles or ⌘-click to toggle individual rows. ⇧-click selects a ra
 
 Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, **Show steps** narrows the method to one group.
 
+## Tracked values
+
+Key settings such as oil temperature or steep time often matter as much as quantities. In a method step, select a phrase such as `275°F`, `15–20 minutes` or `2 tbsp` and choose **Track Value**. Name it, and the phrase becomes an orange chip linked to a value listed under **Tracked values** on the Ingredients tab. Click the chip to change the value or remove it from the step. **Insert value** reuses a tracked value in another step. You can also add values directly under **Tracked values**.
+
+Each value has a kind: temperature (°F or °C), time (sec, min or hr), amount with any unit, or text such as “until fragrant”. Tracked times in Read mode start timers like any other duration. Scaling leaves tracked values unchanged. Compare, History and the batch list show changed values, for example `Oil temperature: 250°F → 275°F`.
+
 ## Components made from other recipes
 
 Make a separate recipe for anything you cook on its own or use in several dishes, such as a chicken broth or a chili crisp. Keep parts that only belong to one dish, such as a ramen tare, as an ingredient group in that dish.

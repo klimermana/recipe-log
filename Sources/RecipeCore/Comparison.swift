@@ -13,7 +13,8 @@ public struct Comparison: Sendable {
         guard let factor else { return shown }
         return (["Scaled \(Amount.show(factor))×"] + (shown.isEmpty ? [] : [shown])).joined(separator: ", ")
     }
-    public init(_ a: Batch, _ b: Batch) {
+    /// Pass component recipe names so a row relinked to another recipe reads clearly.
+    public init(_ a: Batch, _ b: Batch, names: [UUID: String] = [:]) {
         let old = Dictionary(uniqueKeysWithValues: a.ingredients.map { ($0.id, $0) })
         let new = Dictionary(uniqueKeysWithValues: b.ingredients.map { ($0.id, $0) })
         let ratios = a.ingredients.compactMap { item -> Double? in
@@ -47,11 +48,16 @@ public struct Comparison: Sendable {
                 continue
             }
             var rest = i
-            if let from = i.component, let to = j.component, from.recipe == to.recipe, from.batch != to.batch
-            {
-                // A different batch of the same component is a change even in a scaled copy.
+            if let from = i.component, let to = j.component, from != to {
+                // A different component batch is a change even in a scaled copy.
                 let number = { (link: ComponentLink) in link.number.map { "#\($0)" } ?? "?" }
-                changes.append(j.name + ": batch " + number(from) + " → " + number(to))
+                if from.recipe == to.recipe {
+                    changes.append(j.name + ": batch " + number(from) + " → " + number(to))
+                } else {
+                    let name = { (link: ComponentLink) in names[link.recipe] ?? "another recipe" }
+                    changes.append(
+                        j.name + ": " + name(from) + " " + number(from) + " → " + name(to) + " " + number(to))
+                }
                 rest.component = to
             }
             if rest != j && factor == nil { changes.append(description(i) + " → " + description(j)) }
@@ -66,6 +72,25 @@ public struct Comparison: Sendable {
             changes.append("Yield: \(a.yieldAmount) \(a.yieldUnit) → \(b.yieldAmount) \(b.yieldUnit)")
             changed.append("Yield")
         }
+        let before = Dictionary(a.values.map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })
+        let after = Set(b.values.map(\.id))
+        for v in a.values where !after.contains(v.id) {
+            changes.append("− " + v.name + " " + v.label)
+            changed.append(v.name)
+        }
+        for v in b.values {
+            guard let old = before[v.id] else {
+                changes.append("+ " + v.name + " " + v.label)
+                changed.append(v.name)
+                continue
+            }
+            if old != v {
+                let name = old.name == v.name ? v.name : old.name + " → " + v.name
+                changes.append(name + ": " + old.label + " → " + v.label)
+                changed.append(v.name)
+            }
+        }
+        changed = changed.filter { !$0.isEmpty }
         let steps = Self.steps(a, b)
         if !steps.isEmpty { changed.append("Method") }
         changes += steps

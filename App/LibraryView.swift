@@ -69,7 +69,7 @@ struct LibraryView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(batch.label).fontWeight(.medium)
                                 if let base = j.recipe.base(of: batch) {
-                                    let summary = Comparison(base, batch).summary
+                                    let summary = Comparison(base, batch, names: j.components.names).summary
                                     if !summary.isEmpty {
                                         Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                             .help("Changed since #\(base.number)")

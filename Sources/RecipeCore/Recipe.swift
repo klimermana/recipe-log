@@ -70,6 +70,7 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
     /// The parent's "Try next time", kept with this batch as the reason for its changes.
     public var plan: String?
     var ingredientHeaders: [IngredientHeader]?
+    var trackedValues: [TrackedValue]?
     public var ingredients = [Ingredient(1)], steps = [Step()], tastings = [Tasting()]
     public init() {}
     public var isBlank: Bool { ingredients.allSatisfy { $0.name.isEmpty } }
@@ -94,7 +95,7 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
     }
     // Reference numbers are permanent within a recipe, independent of row position.
     public func render(_ source: String) -> String {
-        let rendered = source.replacing(/\[([0-9]+)(?::([^\]]+))?\]/) { match in
+        let rendered = renderValues(source).replacing(/\[([0-9]+)(?::([^\]]+))?\]/) { match in
             guard let item = ingredients.first(where: { $0.id == Int(match.1) }), !item.name.isEmpty else {
                 return "⚠ Missing ingredient"
             }
@@ -119,14 +120,19 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         for match in method.matches(of: /\[([0-9]+)(?::([^\]]+))?\]/) {
             if let key = Int(match.1) { totals[key, default: 0] += Amount.parse(String(match.2 ?? "1")) ?? 0 }
         }
-        return ingredients.compactMap { item in
-            guard !item.name.isEmpty else { return nil }
-            if totals[item.id, default: 0] > 1.00000001 { return "More than 100% allocated for " + item.name }
-            if method.localizedCaseInsensitiveContains(item.name) {
-                return "Check unlinked mention of " + item.name
+        let known = Set(values.map(\.id))
+        let missing = method.matches(of: /\[v([0-9]+)\]/).contains { Int($0.1).map(known.contains) != true }
+        return (missing ? ["A step uses a tracked value that was removed"] : [])
+            + ingredients.compactMap { item in
+                guard !item.name.isEmpty else { return nil }
+                if totals[item.id, default: 0] > 1.00000001 {
+                    return "More than 100% allocated for " + item.name
+                }
+                if method.localizedCaseInsensitiveContains(item.name) {
+                    return "Check unlinked mention of " + item.name
+                }
+                return nil
             }
-            return nil
-        }
     }
     public func document(notes include: Bool) -> String {
         var lines = [label, "Yield: " + yieldAmount + " " + yieldUnit, "", "INGREDIENTS"]
@@ -138,6 +144,11 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
                 }
                 .joined(separator: " · ")
             }
+        }
+        if !values.isEmpty {
+            lines +=
+                ["", "TRACKED VALUES"]
+                + values.map { [$0.name, $0.label].filter { !$0.isEmpty }.joined(separator: ": ") }
         }
         lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element.text) }
         if include {
@@ -210,6 +221,8 @@ public struct Backup: Codable, Sendable {
                     b.validHeaders && b.number > 0 && b.number < Int.max
                         && (b.parent.map(ids.contains) ?? true)
                         && b.ingredients.allSatisfy { $0.id > 0 && $0.id < r.nextKey }
+                        && b.values.allSatisfy { $0.id > 0 && $0.id < r.nextKey }
+                        && Set(b.values.map(\.id)).count == b.values.count
                         && Set(b.ingredients.map(\.id)).count == b.ingredients.count
                         && Set(b.steps.map(\.id)).count == b.steps.count
                         && Set(b.tastings.map(\.id)).count == b.tastings.count
