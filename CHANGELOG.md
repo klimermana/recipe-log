@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
 - History sheet listing each batch's changes and tasting notes.
 
 ### Changed
+- A new batch keeps the source batch's "Try next time" as its own "Changes for this batch", shown at the
+  top and editable.
+- Compare and History match steps by identity: inserting a step no longer marks every later step as
+  changed, and moved steps are labelled.
 - New Batch (⇧⌘N) copies the batch being viewed. Opening a recipe or batch starts in Read mode unless
   the batch is blank.
 

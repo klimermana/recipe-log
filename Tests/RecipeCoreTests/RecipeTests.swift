@@ -124,3 +124,39 @@ func chili() -> Recipe {
     #expect(b.render("Fry shallots.").contains("35 g shallots"))
     #expect(b.scaled(2).render("Fry shallots.").contains("70 g shallots"))
 }
+
+@Test func insertingAStepLeavesTheOthersUnchanged() {
+    let a = chili().latest
+    var b = a
+    b.steps.insert(Step("Fry [2] until golden."), at: 0)
+    b.steps.append(Step())
+    #expect(Comparison(a, b).changes == ["+ Step 1: Fry 35 g shallots until golden."])
+    b.steps.removeLast()
+    b.steps[2].text = "Reserve [1:⅓]. Add [3] and sugar."
+    b.steps.swapAt(1, 2)
+    let reserve = "Reserve 50 ml peanut oil. Add to taste salt."
+    #expect(
+        Comparison(a, b).changes == [
+            "+ Step 1: Fry 35 g shallots until golden.",
+            "Step 2: \(reserve) → Reserve 50 ml peanut oil. Add to taste salt and sugar.",
+            "Step 3 (moved from step 1)",
+        ])
+    b.steps.removeAll { $0.id != a.steps[1].id }
+    #expect(
+        Comparison(a, b).changes == [
+            "− Step 1: Heat 100 ml peanut oil to 140°C. Add 35 g shallots.",
+            "Step 1: \(reserve) → Reserve 50 ml peanut oil. Add to taste salt and sugar.",
+        ])
+}
+
+@Test func newBatchKeepsTheReasonForItsChanges() {
+    var r = chili()
+    r.duplicate()
+    #expect(r.latest.plan == "Lower temperature.")
+    r.batches[0].next = "Edited later"
+    r.deleteBatch(r.batches[0].id)
+    #expect(r.latest.plan == "Lower temperature.")
+    #expect(r.latest.document(notes: true).contains("CHANGES FOR THIS BATCH\nLower temperature."))
+    r.duplicate()
+    #expect(r.latest.plan == nil)
+}

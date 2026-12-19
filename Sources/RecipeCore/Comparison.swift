@@ -33,10 +33,57 @@ public struct Comparison: Sendable {
         if a.yieldAmount != b.yieldAmount || a.yieldUnit != b.yieldUnit {
             changes.append("Yield: \(a.yieldAmount) \(a.yieldUnit) → \(b.yieldAmount) \(b.yieldUnit)")
         }
-        for i in 0..<max(a.steps.count, b.steps.count) {
-            let left = a.steps.indices.contains(i) ? a.steps[i].text : ""
-            let right = b.steps.indices.contains(i) ? b.steps[i].text : ""
-            if left != right { changes.append("Step \(i+1): " + a.render(left) + " → " + b.render(right)) }
+        changes += Self.steps(a, b)
+    }
+
+    // Steps keep their IDs across batches, so an inserted step leaves the others unchanged. A step
+    // counts as moved only when it falls outside the longest run kept in the same relative order.
+    static func steps(_ a: Batch, _ b: Batch) -> [String] {
+        let before = Dictionary(a.steps.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { x, _ in x })
+        let after = Set(b.steps.map(\.id))
+        let kept = inOrder(
+            a.steps.map(\.id).filter(after.contains), b.steps.map(\.id).filter { before[$0] != nil })
+        func blank(_ s: Step) -> Bool { s.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        var lines = [String]()
+        for (n, step) in a.steps.enumerated() where !after.contains(step.id) && !blank(step) {
+            lines.append("− Step \(n + 1): " + a.render(step.text))
         }
+        for (n, step) in b.steps.enumerated() {
+            guard let i = before[step.id] else {
+                if !blank(step) { lines.append("+ Step \(n + 1): " + b.render(step.text)) }
+                continue
+            }
+            let moved = kept.contains(step.id) ? "" : " (moved from step \(i + 1))"
+            if a.steps[i].text != step.text {
+                lines.append(
+                    "Step \(n + 1)\(moved): " + a.render(a.steps[i].text) + " → " + b.render(step.text))
+            } else if !moved.isEmpty {
+                lines.append("Step \(n + 1)" + moved)
+            }
+        }
+        return lines
+    }
+
+    static func inOrder(_ x: [UUID], _ y: [UUID]) -> Set<UUID> {
+        var table = Array(repeating: Array(repeating: 0, count: y.count + 1), count: x.count + 1)
+        for i in stride(from: x.count - 1, through: 0, by: -1) {
+            for j in stride(from: y.count - 1, through: 0, by: -1) {
+                table[i][j] = x[i] == y[j] ? table[i + 1][j + 1] + 1 : max(table[i + 1][j], table[i][j + 1])
+            }
+        }
+        var result = Set<UUID>()
+        var (i, j) = (0, 0)
+        while i < x.count && j < y.count {
+            if x[i] == y[j] {
+                result.insert(x[i])
+                i += 1
+                j += 1
+            } else if table[i + 1][j] >= table[i][j + 1] {
+                i += 1
+            } else {
+                j += 1
+            }
+        }
+        return result
     }
 }

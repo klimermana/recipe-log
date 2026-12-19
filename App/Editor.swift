@@ -37,13 +37,7 @@ struct Editor: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header
-                        if let parent = j.recipe.batches.first(where: { $0.id == b.parent }),
-                            !parent.next.isEmpty
-                        {
-                            Label("From #\(parent.number) · " + parent.next, systemImage: "lightbulb")
-                                .padding(12).frame(maxWidth: .infinity, alignment: .leading).background(
-                                    .orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                        }
+                        plan
                         heading(page.rawValue)
                         switch page {
                         case .ingredients: ingredients(scroll)
@@ -69,6 +63,27 @@ struct Editor: View {
                 page = .method
                 j.importedMethodID = nil
             }
+        }
+    }
+    @ViewBuilder var plan: some View {
+        let text = b.plan ?? ""
+        if j.edit || !text.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Label(
+                    "Changes for this batch"
+                        + (j.recipe.base(of: b).map { " · from #\($0.number)" } ?? ""),
+                    systemImage: "lightbulb"
+                ).font(.headline).foregroundStyle(.secondary)
+                if j.edit {
+                    TextField(
+                        "What are you changing this time, and why?",
+                        text: Binding(get: { text }, set: { b.plan = $0.isEmpty ? nil : $0 }), axis: .vertical
+                    ).textFieldStyle(.plain).lineLimit(1...)
+                } else {
+                    Text(text)
+                }
+            }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(
+                .orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
         }
     }
     @ViewBuilder var tastings: some View {

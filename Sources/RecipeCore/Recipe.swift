@@ -66,6 +66,8 @@ public struct Tasting: Codable, Identifiable, Equatable, Sendable {
 public struct Batch: Codable, Identifiable, Equatable, Sendable {
     public var id = UUID(), parent: UUID?, number = 1, date = Date(), title = ""
     public var yieldAmount = "", yieldUnit = "", notes = "", next = ""
+    /// The parent's "Try next time", kept with this batch as the reason for its changes.
+    public var plan: String?
     var ingredientHeaders: [IngredientHeader]?
     public var ingredients = [Ingredient(1)], steps = [Step()], tastings = [Tasting()]
     public init() {}
@@ -135,6 +137,7 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         }
         lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element.text) }
         if include {
+            if let plan, !plan.isEmpty { lines += ["", "CHANGES FOR THIS BATCH", plan] }
             lines += ["", "COOKING NOTES", notes, "", "TRY NEXT TIME", next, "", "TASTINGS"]
             lines += tastings.map { "\($0.date.formatted())  " + $0.notes }
         }
@@ -173,7 +176,9 @@ public struct Recipe: Codable, Identifiable, Equatable, Sendable {
         return batches[index - 1]
     }
     public mutating func duplicate(_ original: Batch? = nil, factor: Double = 1) {
-        var b = (original ?? latest).scaled(factor)
+        let source = original ?? latest
+        var b = source.scaled(factor)
+        b.plan = source.next.isEmpty ? nil : source.next
         b.parent = b.id
         b.id = UUID()
         b.date = Date()
