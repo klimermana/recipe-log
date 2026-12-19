@@ -241,6 +241,20 @@ struct IngredientList: View {
             Menu {
                 Button("Move Up") { change { $0.nudge(ids, up: true) } }.help("Move up within the group")
                 Button("Move Down") { change { $0.nudge(ids, up: false) } }.help("Move down within the group")
+                Divider()
+                Menu("Link to Recipe") {
+                    ForEach(journal.componentChoices, id: \.key) { record in
+                        Button(record.name.isEmpty ? "Untitled recipe" : record.name) {
+                            journal.link(item.id, to: record.key)
+                        }.help("Use the newest batch of this recipe as the ingredient")
+                    }
+                }.help("Make this ingredient another recipe you make separately")
+                    .disabled(journal.componentChoices.isEmpty)
+                if item.component != nil {
+                    Button("Unlink Recipe") { journal.relink(item.id, to: nil) }.help(
+                        "Keep the ingredient but stop linking it to a recipe")
+                }
+                Divider()
                 Button(
                     ids.count > 1 ? "Remove \(ids.count) Ingredients" : "Remove Ingredient",
                     role: .destructive

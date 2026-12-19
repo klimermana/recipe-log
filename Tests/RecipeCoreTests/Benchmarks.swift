@@ -37,6 +37,16 @@ import Testing
         #expect(result > 0 && p95 < limit)
     }
     try measure("Decode recipe", 50) { try records[$0].load().batches.count }
+    var indexSamples = [Double]()
+    for _ in 0..<10 {
+        let start = DispatchTime.now().uptimeNanoseconds
+        let index = ComponentIndex(records.compactMap { try? $0.load() })
+        indexSamples.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6)
+        #expect(index.batches.count == 500)
+    }
+    let indexMax = indexSamples.max() ?? 0
+    print("Component index, 500 recipes, max of 10: \(indexMax) ms")
+    #expect(indexMax < 750)
     measure("Autocomplete", 20) { _ in catalog.matches("pep").count }
     measure("Fuzzy autocomplete", 20) { _ in catalog.matches("canloa oli").count }
     let journal = Journal(store: db)

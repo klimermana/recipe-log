@@ -6,6 +6,46 @@ import SwiftUI
 
 // Compare row values, not bindings to the entire editable batch. Commands resolve
 // the current ingredient by identity so a reorder never redirects a pending edit.
+/// The batch of another recipe this ingredient uses. Click to open it; in Edit mode, to choose another.
+struct ComponentBadge: View {
+    let journal: Journal
+    let id: Int
+    let link: ComponentLink
+    let editable: Bool
+
+    private var label: String {
+        guard journal.components.names[link.recipe] != nil else { return "⚠ recipe removed" }
+        return link.number.map { "↗ #\($0)" } ?? "↗ no batch"
+    }
+
+    var body: some View {
+        let name = journal.components.names[link.recipe]
+        if editable {
+            Menu(label) {
+                if let name {
+                    Button("Open \(name)") { journal.open(link) }.help("Go to the batch used here")
+                    Divider()
+                    ForEach((journal.components.batches[link.recipe] ?? []).reversed()) { ref in
+                        Toggle(
+                            "#\(ref.number) · " + ref.date.formatted(date: .abbreviated, time: .omitted),
+                            isOn: Binding(
+                                get: { link.batch == ref.id }, set: { _ in journal.relink(id, to: ref) })
+                        )
+                    }
+                    Divider()
+                }
+                Button("Unlink Recipe") { journal.relink(id, to: nil) }.help(
+                    "Keep the ingredient but stop linking it to a recipe")
+            }.menuStyle(.borderlessButton).fixedSize().help(
+                name.map { "Batch of \($0) used here. Click to open or choose another batch." }
+                    ?? "The linked recipe was deleted")
+        } else {
+            Button(label) { journal.open(link) }.buttonStyle(.link).disabled(name == nil).help(
+                name.map { "Open the \($0) batch used here" } ?? "The linked recipe was deleted")
+        }
+    }
+}
+
 struct IngredientRow: View, Equatable {
     let journal: Journal
     let batchID: UUID
@@ -37,6 +77,9 @@ struct IngredientRow: View, Equatable {
             UnitPicker(value: field(\.unit)).padding(.top, 2)
             NameField(name: field(\.name), recent: { journal.recent }, commit: journal.rememberIngredient)
                 .frame(minWidth: 100, maxWidth: .infinity, alignment: .leading)
+            if let link = item.component {
+                ComponentBadge(journal: journal, id: item.id, link: link, editable: true).padding(.top, 3)
+            }
             TextField("Prep", text: field(\.prep)).textFieldStyle(.plain).autocorrectionDisabled()
                 .foregroundStyle(.secondary).padding(.vertical, 4)
                 .containerRelativeFrame(.horizontal) { width, _ in min(175, width * 0.225) }

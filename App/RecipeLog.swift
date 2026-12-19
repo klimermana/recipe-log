@@ -23,6 +23,7 @@ enum Panel: String, Identifiable {
     var filter = "All"
     var edit = true
     var library: Library?
+    private(set) var components = ComponentIndex()
     weak var undo: UndoManager?
     private var loading = false
     private var pending: Task<Void, Never>?
@@ -57,6 +58,7 @@ enum Panel: String, Identifiable {
     func reload() throws {
         guard let library else { return }
         records = try library.records()
+        components = ComponentIndex(records.compactMap { try? $0.load() })
         var usage = [String: Int]()
         for record in records { for name in record.names { usage[name, default: 0] += 1 } }
         recent = usage.keys.sorted { usage[$0] == usage[$1] ? $0 < $1 : usage[$0]! > usage[$1]! }.prefix(100)
@@ -85,6 +87,7 @@ enum Panel: String, Identifiable {
             guard let library else { return false }
             let record = current
             try library.save(recipe, existing: record)
+            components.update(recipe)
             if record == nil {
                 try reload()
             } else if let record {
@@ -129,6 +132,7 @@ enum Panel: String, Identifiable {
     func duplicate(_ source: Batch? = nil, factor: Double = 1) {
         snapshot()
         recipe.duplicate(source, factor: factor)
+        components.refresh(&recipe.batches[recipe.batches.count - 1])
         selected = recipe.batches.last?.id
         edit = true
         panel = nil
@@ -148,11 +152,45 @@ enum Panel: String, Identifiable {
         guard let current else { return }
         do {
             try library?.remove(current)
+            components.remove(current.key)
             active = false
             dirty = false
             undo?.removeAllActions(withTarget: self)
             try reload()
         } catch { self.error = error.localizedDescription }
+    }
+    /// Other recipes that can be used as a component here, by name.
+    var componentChoices: [Record] {
+        records.filter { $0.key != recipe.id && !$0.archived }.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+    func link(_ id: Int, to component: UUID) {
+        guard component != recipe.id, let i = batch.ingredients.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        snapshot()
+        var row = batch.ingredients[i]
+        row.component = ComponentLink(recipe: component, batch: components.latest(component))
+        if row.name.trimmingCharacters(in: .whitespaces).isEmpty {
+            row.name = components.names[component] ?? ""
+        }
+        batch.ingredients[i] = row
+    }
+    func relink(_ id: Int, to ref: BatchRef?) {
+        guard let i = batch.ingredients.firstIndex(where: { $0.id == id }),
+            let link = batch.ingredients[i].component
+        else { return }
+        snapshot()
+        batch.ingredients[i].component = ref.map { ComponentLink(recipe: link.recipe, batch: $0) }
+    }
+    func open(_ link: ComponentLink) { open(recipe: link.recipe, batch: link.batch) }
+    func open(recipe id: UUID, batch: UUID?) {
+        guard let record = records.first(where: { $0.key == id }) else { return }
+        open(record)
+        guard recipe.id == id else { return }
+        if let batch, recipe.batches.contains(where: { $0.id == batch }) { selected = batch }
+        edit = self.batch.isBlank
     }
     func exportFile() {
         guard flush() else { return }

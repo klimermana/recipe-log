@@ -7,9 +7,11 @@ public struct Comparison: Sendable {
     public var changed = [String]()
     /// A short line for lists: changed names only, so it never needs generated prose.
     public var summary: String {
-        if let factor, changed.allSatisfy({ $0 == "Yield" }) { return "Scaled \(Amount.show(factor))×" }
-        let shown = changed.prefix(3).joined(separator: ", ")
-        return changed.count > 3 ? shown + " +\(changed.count - 3)" : shown
+        let names = factor == nil ? changed : changed.filter { $0 != "Yield" }
+        var shown = names.prefix(3).joined(separator: ", ")
+        if names.count > 3 { shown += " +\(names.count - 3)" }
+        guard let factor else { return shown }
+        return (["Scaled \(Amount.show(factor))×"] + (shown.isEmpty ? [] : [shown])).joined(separator: ", ")
     }
     public init(_ a: Batch, _ b: Batch) {
         let old = Dictionary(uniqueKeysWithValues: a.ingredients.map { ($0.id, $0) })
@@ -22,13 +24,21 @@ public struct Comparison: Sendable {
         }
         if let k = ratios.first, k > 0, abs(k - 1) > 1e-8, old.count == new.count,
             ratios.allSatisfy({ abs($0 - k) < 1e-7 }),
-            a.scaled(k).ingredients.allSatisfy({ new[$0.id] == $0 }),
+            a.scaled(k).ingredients.allSatisfy({ item in
+                var other = new[item.id]
+                other?.component = item.component
+                return other == item
+            }),
             ratios.count > 1 || (a.scaled(k).yieldAmount == b.yieldAmount && a.yieldAmount != b.yieldAmount)
         {
             factor = k
         }
         func description(_ i: Ingredient) -> String {
-            [i.label(), i.prep, i.group].filter { !$0.isEmpty }.joined(separator: ", ")
+            [
+                i.label(), i.prep, i.group,
+                i.component.map { "batch #\($0.number.map(String.init) ?? "?")" } ?? "",
+            ]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
         }
         for i in a.ingredients {
             guard let j = new[i.id] else {
@@ -36,10 +46,16 @@ public struct Comparison: Sendable {
                 changed.append(i.name)
                 continue
             }
-            if i != j && factor == nil {
-                changes.append(description(i) + " → " + description(j))
-                changed.append(j.name)
+            var rest = i
+            if let from = i.component, let to = j.component, from.recipe == to.recipe, from.batch != to.batch
+            {
+                // A different batch of the same component is a change even in a scaled copy.
+                let number = { (link: ComponentLink) in link.number.map { "#\($0)" } ?? "?" }
+                changes.append(j.name + ": batch " + number(from) + " → " + number(to))
+                rest.component = to
             }
+            if rest != j && factor == nil { changes.append(description(i) + " → " + description(j)) }
+            if i != j && (factor == nil || i.component != j.component) { changed.append(j.name) }
         }
         for j in b.ingredients where old[j.id] == nil {
             changes.append("+ " + description(j))

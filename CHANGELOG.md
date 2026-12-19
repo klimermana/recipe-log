@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
 - Read mode shows ingredients and method side by side on a wide window.
 - The batch list shows the names of ingredients changed since the batch it started from.
 - Method steps are tagged with the ingredient groups they link; Read mode can show one group's steps.
+- Ingredients can link to another recipe, such as a chicken broth. The row records the batch used,
+  defaults to the newest, and opens it on click. Component batches list the dish batches that used them.
 
 ### Changed
 - A new batch keeps the source batch's "Try next time" as its own "Changes for this batch", shown at the

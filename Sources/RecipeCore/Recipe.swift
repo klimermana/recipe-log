@@ -36,6 +36,7 @@ public enum Amount {
 public struct Ingredient: Codable, Identifiable, Equatable, Sendable {
     public var id: Int
     public var name = "", amount = "", unit = "", prep = "", group = ""
+    public var component: ComponentLink?
     public init(_ id: Int, _ name: String = "", _ amount: String = "", _ unit: String = "") {
         self.id = id
         self.name = name
@@ -132,7 +133,10 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         for section in layout.sections {
             if section.id != 0 { lines.append(section.label) }
             lines += section.rows.map {
-                [$0.label(), $0.prep].filter { !$0.isEmpty }.joined(separator: " · ")
+                [$0.label(), $0.prep, $0.component?.number.map { "batch #\($0)" } ?? ""].filter {
+                    !$0.isEmpty
+                }
+                .joined(separator: " · ")
             }
         }
         lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element.text) }

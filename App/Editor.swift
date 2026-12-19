@@ -63,6 +63,7 @@ struct Editor: View {
                                 note("Try next time", text: $b.next)
                                 heading("Tastings")
                                 tastings
+                                usedIn
                             }
                         }
                     }.padding(.horizontal, 24).padding(.vertical, 22).frame(
@@ -99,6 +100,19 @@ struct Editor: View {
                 heading("Method")
                 method
             }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    @ViewBuilder var usedIn: some View {
+        let uses = j.components.uses(of: j.recipe.id, batch: b.id)
+        if !uses.isEmpty {
+            heading("Used in")
+            ForEach(uses) { use in
+                Button(
+                    (use.recipeName.isEmpty ? "Untitled recipe" : use.recipeName) + " #\(use.batch.number) · "
+                        + use.batch.date.formatted(date: .abbreviated, time: .omitted)
+                ) { j.open(recipe: use.recipe, batch: use.batch.id) }.buttonStyle(.link).help(
+                    "Open the dish batch that used this batch, with its notes and tastings")
+            }
         }
     }
     @ViewBuilder var plan: some View {
@@ -228,7 +242,12 @@ struct Editor: View {
                             width: 78, alignment: .trailing
                         ).foregroundStyle(colors.paprika)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(i.name).font(.headline)
+                            HStack(spacing: 6) {
+                                Text(i.name).font(.headline)
+                                if let link = i.component {
+                                    ComponentBadge(journal: j, id: i.id, link: link, editable: false)
+                                }
+                            }
                             if !i.prep.isEmpty { Text(i.prep).foregroundStyle(.secondary) }
                         }
                     }

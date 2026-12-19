@@ -38,6 +38,14 @@ Click the circles or ⌘-click to toggle individual rows. ⇧-click selects a ra
 
 Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, **Show steps** narrows the method to one group.
 
+## Components made from other recipes
+
+Make a separate recipe for anything you cook on its own or use in several dishes, such as a chicken broth or a chili crisp. Keep parts that only belong to one dish, such as a ramen tare, as an ingredient group in that dish.
+
+In Edit mode, open an ingredient's **…** menu and choose **Link to Recipe**. The row records the newest batch of that recipe and shows it as **↗ #7**. **New Batch** moves each link to the component's newest batch. If you used an older batch, such as one from the freezer, click the badge and choose it. In Read mode, click the badge to open that batch. Scaling a dish scales the amount used, never the linked recipe. Compare and the batch list show a changed component batch, for example `Chicken broth: batch #5 → #7`.
+
+A component batch's **Notes** tab lists **Used in**: the dish batches that used it, so their notes and tastings are one click away.
+
 ## Keyboard shortcuts
 
 In ingredient and method `@` suggestions, press ↓ to highlight the first result or ↑ to start at the last. Use either arrow to move, Return to accept, or Escape to dismiss without changing the text. Tab keeps moving between fields.
@@ -86,6 +94,7 @@ On this Apple silicon Mac with macOS 15.7.7, a release test generated 500 recipe
 | Operation | p95, ms | Target, ms |
 | --- | ---: | ---: |
 | Decode a recipe from a fetched record | 0.381 | 50 |
+| Build the component index (all 500 recipes, max of 10) | 187 | 750 |
 | Ingredient search (`pep`) | 3.843 | 20 |
 | Fuzzy search (`canloa oli`) | 6.846 | 20 |
 | Update unit and prep in memory | 0.003 | 5 |
