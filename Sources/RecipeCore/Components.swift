@@ -29,16 +29,32 @@ public struct ComponentIndex: Sendable {
         public var id: String { "\(batch.id)-\(link.recipe)-\(link.batch?.uuidString ?? "")" }
     }
     public private(set) var names = [UUID: String]()
+    public private(set) var archived = Set<UUID>()
+    /// Recipes by name, for choosing a component without touching the store.
+    public private(set) var choices = [(id: UUID, name: String)]()
     public private(set) var batches = [UUID: [BatchRef]]()
     private var uses = [UUID: [Use]]()
 
     public init(_ recipes: [Recipe] = []) {
-        for recipe in recipes { update(recipe) }
+        for recipe in recipes { index(recipe) }
+        sortChoices()
     }
 
     public mutating func update(_ recipe: Recipe) {
-        remove(recipe.id)
+        index(recipe)
+        sortChoices()
+    }
+
+    private mutating func sortChoices() {
+        choices = names.filter { !archived.contains($0.key) }.map { (id: $0.key, name: $0.value) }.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    private mutating func index(_ recipe: Recipe) {
+        drop(recipe.id)
         names[recipe.id] = recipe.name
+        if recipe.archived { archived.insert(recipe.id) }
         batches[recipe.id] = recipe.batches.map { BatchRef(id: $0.id, number: $0.number, date: $0.date) }
         for batch in recipe.batches {
             let ref = BatchRef(id: batch.id, number: batch.number, date: batch.date)
@@ -52,7 +68,13 @@ public struct ComponentIndex: Sendable {
     }
 
     public mutating func remove(_ id: UUID) {
+        drop(id)
+        sortChoices()
+    }
+
+    private mutating func drop(_ id: UUID) {
         names[id] = nil
+        archived.remove(id)
         batches[id] = nil
         for key in uses.keys { uses[key]?.removeAll { $0.recipe == id } }
     }

@@ -33,6 +33,22 @@ public enum Amount {
     }
 }
 
+/// Notes are stored one bullet per line, so free text written before bullets reads as a list.
+public enum Bullets {
+    public static func lines(_ text: String) -> [String] {
+        text.isEmpty ? [] : split(text)
+    }
+    /// Splits on any line break, treating a Windows CRLF as one.
+    public static func split(_ text: String) -> [String] {
+        text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: .newlines)
+    }
+    public static func join(_ lines: [String]) -> String { lines.joined(separator: "\n") }
+    /// Non-empty bullets, for reading and printing.
+    public static func items(_ text: String) -> [String] {
+        lines(text).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+}
+
 public struct Ingredient: Codable, Identifiable, Equatable, Sendable {
     public var id: Int
     public var name = "", amount = "", unit = "", prep = "", group = ""
@@ -152,9 +168,16 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         }
         lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element.text) }
         if include {
-            if let plan, !plan.isEmpty { lines += ["", "CHANGES FOR THIS BATCH", plan] }
-            lines += ["", "COOKING NOTES", notes, "", "TRY NEXT TIME", next, "", "TASTINGS"]
-            lines += tastings.map { "\($0.date.formatted())  " + $0.notes }
+            func list(_ text: String) -> [String] { Bullets.items(text).map { "• " + $0 } }
+            if let plan, !Bullets.items(plan).isEmpty {
+                lines += ["", "CHANGES FOR THIS BATCH"] + list(plan)
+            }
+            lines +=
+                ["", "COOKING NOTES"] + list(notes) + ["", "TRY NEXT TIME"] + list(next) + ["", "TASTINGS"]
+            for tasting in tastings {
+                lines.append(tasting.date.formatted())
+                lines += list(tasting.notes)
+            }
         }
         return lines.joined(separator: "\n")
     }

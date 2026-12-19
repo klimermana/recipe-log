@@ -29,16 +29,31 @@ extension Batch {
         return true
     }
 
-    /// Titled ingredient groups a step references, in ingredient order. Derived from links, so
+    /// Titled ingredient groups each step references, in ingredient order. Derived from links, so
     /// steps stay in one interleaved list without separate method sections.
+    public var groupsByStep: [UUID: [String]] {
+        var groupOf = [Int: Int]()
+        let sections = layout.sections
+        for (n, section) in sections.enumerated() where !section.title.isEmpty {
+            for row in section.rows { groupOf[row.id] = n }
+        }
+        var result = [UUID: [String]]()
+        for step in steps {
+            let used = Set(
+                step.text.matches(of: /\[([0-9]+)(?::[^\]]+)?\]/).compactMap {
+                    Int($0.1).flatMap { groupOf[$0] }
+                })
+            result[step.id] = used.sorted().map { sections[$0].title }
+        }
+        return result
+    }
     public func groups(of step: Step) -> [String] {
-        let ids = Set(
-            step.text.matches(of: /\[[0-9]+(?::[^\]]+)?\]/).compactMap { Portion(String($0.0))?.id })
-        return layout.sections.filter { !$0.title.isEmpty && $0.rows.contains { ids.contains($0.id) } }
-            .map(\.title)
+        var copy = self
+        copy.steps = [step]
+        return copy.groupsByStep[step.id] ?? []
     }
     public var stepGroups: [String] {
-        let used = Set(steps.flatMap(groups(of:)))
+        let used = Set(groupsByStep.values.joined())
         return layout.sections.map(\.title).filter(used.contains)
     }
 

@@ -18,7 +18,7 @@ Quit any running copy before opening a rebuilt app. If an older build hangs on l
 
 1. Press ⌘N, name the recipe and enter its yield, for example 2 jars. Enter a quantity, pick a unit, and add the ingredient and preparation. Choose No unit for counts or an amount like “to taste.” Changing the unit does not convert the quantity. Existing units outside the list remain visible. Tab through a row and press Return in Prep to add another.
 2. Choose **Method**. In a step, type `Heat @oil` and choose an ingredient. Click the green ingredient amount to change its share. Enter a fraction such as `1/3`, choose a preset, or use Rest to assign the unused portion. For example, ⅔ of 150 ml shows **⅔ · 100 ml peanut oil** in the editor. The share scales with the batch. Choose Remove link to delete a duplicate occurrence.
-3. Open **Notes** for cooking notes, ideas for next time and dated tastings. Use **Add Tasting** as the batch ages.
+3. Switch the toolbar to **Read** and open **Notes** for cooking notes, ideas for next time and dated tastings. Notes are bullet points: press Return for the next one, and empty bullets are dropped when you move on. Notes are written in Read mode, so you can take them while cooking; Edit mode has only **Ingredients** and **Method**. Use **Add Tasting** as the batch ages. Notes written before bullets show one bullet per line.
 4. Use ⇧⌘N to start a new batch from the batch you are viewing, the newest by default. To go back to an older version, select it first. Use ⇧⌘C to compare any pair.
 5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate batch. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
 
@@ -36,7 +36,7 @@ Use **Add Group** above the ingredient list for sections such as “Levain” an
 
 Click the circles or ⌘-click to toggle individual rows. ⇧-click selects a range. Drag the three-line grip beside a selected ingredient to move all selected rows, or choose **Move to → New Group** or an existing group. The line shows where the rows will land. Drop on a header to move rows to the start of that group, on the upper or lower half of a row to insert before or after it, or on Add Ingredient to append. Dragging a group header moves the entire group. Hover over toolbar icons for help. Reordering keeps linked instructions intact. ⌘Z undoes a move.
 
-Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, **Show steps** narrows the method to one group.
+Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, tabs above the method (**All** and one per group) narrow it to one group's steps.
 
 ## Tracked values
 
@@ -101,6 +101,7 @@ On this Apple silicon Mac with macOS 15.7.7, a release test generated 500 recipe
 | --- | ---: | ---: |
 | Decode a recipe from a fetched record | 0.381 | 50 |
 | Build the component index (all 500 recipes, max of 10) | 187 | 750 |
+| Switch a full window to Edit / Read (28 ingredients, 12 steps, worst of 4) | 211 / 146 | 300 |
 | Ingredient search (`pep`) | 3.843 | 20 |
 | Fuzzy search (`canloa oli`) | 6.846 | 20 |
 | Update unit and prep in memory | 0.003 | 5 |

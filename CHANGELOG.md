@@ -21,12 +21,19 @@ All notable changes to this project are documented here. The format follows
   into a named value that Compare, History and the batch list diff between batches.
 
 ### Changed
+- Notes, Try next time, tasting notes and Changes for this batch are bullet points, written in Read
+  mode. Edit mode has only Ingredients and Method. Older notes show one bullet per line.
+- Read and Edit are a fixed segmented control in the toolbar.
+- Read mode filters method steps by ingredient group with tabs instead of a menu.
 - A new batch keeps the source batch's "Try next time" as its own "Changes for this batch", shown at the
   top and editable.
 - Compare and History match steps by identity: inserting a step no longer marks every later step as
   changed, and moved steps are labelled.
 - New Batch (⇧⌘N) copies the batch being viewed. Opening a recipe or batch starts in Read mode unless
   the batch is blank.
+
+### Fixed
+- Switching between Read and Edit, or from Notes to Recipe, no longer stalls the window for seconds.
 
 ### Removed
 - Complete and preferred batch states, the Drafts filter and ⌘D. Libraries saved with them still load.

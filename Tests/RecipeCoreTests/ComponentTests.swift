@@ -74,7 +74,7 @@ func ramen(using broth: Recipe) -> Recipe {
     let undo = UndoManager()
     journal.undo = undo
     try journal.open(record(journal, dish.id))
-    #expect(journal.componentChoices.map(\.key) == [stock.id])
+    #expect(journal.componentChoices.map(\.id) == [stock.id])
 
     journal.link(1, to: stock.id)
     #expect(journal.batch.ingredients[0].name == "Chicken broth")

@@ -106,6 +106,7 @@ struct IngredientList: View {
         let sections = batch.layout.sections
         let order = batch.ingredients.map(\.id)
         let selected = selection.ids.intersection(order)
+        let choices = journal.componentChoices
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Button("Add Group", systemImage: "folder.badge.plus") { createGroup() }.help(
@@ -140,7 +141,8 @@ struct IngredientList: View {
                         header(section, sections: sections).ingredientZone(.header(section.id))
                     }
                     ForEach(section.rows) { item in
-                        row(item, in: section, order: order).ingredientZone(.row(section.id, item.id))
+                        row(item, in: section, order: order, choices: choices).ingredientZone(
+                            .row(section.id, item.id))
                     }
                     Button("Add Ingredient", systemImage: "plus") { addRow(section.id) }.help(
                         "Add an ingredient here or drop rows here to append"
@@ -223,7 +225,9 @@ struct IngredientList: View {
 
     }
 
-    private func row(_ item: Ingredient, in section: IngredientSection, order: [Int]) -> some View {
+    private func row(
+        _ item: Ingredient, in section: IngredientSection, order: [Int], choices: [(id: UUID, name: String)]
+    ) -> some View {
         let selected = selection.ids.contains(item.id)
         let ids = selection.dragged(item.id)
         return HStack(alignment: .top, spacing: 5) {
@@ -243,13 +247,13 @@ struct IngredientList: View {
                 Button("Move Down") { change { $0.nudge(ids, up: false) } }.help("Move down within the group")
                 Divider()
                 Menu("Link to Recipe") {
-                    ForEach(journal.componentChoices, id: \.key) { record in
-                        Button(record.name.isEmpty ? "Untitled recipe" : record.name) {
-                            journal.link(item.id, to: record.key)
+                    ForEach(choices, id: \.id) { choice in
+                        Button(choice.name.isEmpty ? "Untitled recipe" : choice.name) {
+                            journal.link(item.id, to: choice.id)
                         }.help("Use the newest batch of this recipe as the ingredient")
                     }
                 }.help("Make this ingredient another recipe you make separately")
-                    .disabled(journal.componentChoices.isEmpty)
+                    .disabled(choices.isEmpty)
                 if item.component != nil {
                     Button("Unlink Recipe") { journal.relink(item.id, to: nil) }.help(
                         "Keep the ingredient but stop linking it to a recipe")

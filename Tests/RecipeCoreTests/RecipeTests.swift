@@ -156,7 +156,7 @@ func chili() -> Recipe {
     r.batches[0].next = "Edited later"
     r.deleteBatch(r.batches[0].id)
     #expect(r.latest.plan == "Lower temperature.")
-    #expect(r.latest.document(notes: true).contains("CHANGES FOR THIS BATCH\nLower temperature."))
+    #expect(r.latest.document(notes: true).contains("CHANGES FOR THIS BATCH\n• Lower temperature."))
     r.duplicate()
     #expect(r.latest.plan == nil)
 }
@@ -231,4 +231,21 @@ func chili() -> Recipe {
     #expect(restored.recipes == [r])
     r.nextKey = 6
     #expect(throws: (any Error).self) { try Backup.read(JSONEncoder().encode(Backup([r]))) }
+}
+
+@Test func notesReadAsBulletsIncludingOlderFreeText() {
+    #expect(Bullets.lines("") == [])
+    #expect(
+        Bullets.items("Garlic browned quickly.\n\n  Oil too hot ") == [
+            "Garlic browned quickly.", "Oil too hot",
+        ])
+    #expect(Bullets.join(["a", "", "b"]) == "a\n\nb")
+    var b = chili().latest
+    b.notes = "Toasted spices\nUsed less salt"
+    b.tastings[0].notes = "Too bitter"
+    let printed = b.document(notes: true)
+    #expect(
+        printed.contains(
+            "COOKING NOTES\n• Toasted spices\n• Used less salt\n\nTRY NEXT TIME\n• Lower temperature."))
+    #expect(printed.contains("\n• Too bitter"))
 }

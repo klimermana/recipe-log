@@ -12,34 +12,34 @@ struct Editor: View {
         case method = "Method"
         case notes = "Notes"
     }
-    @State private var page = Page.ingredients
-    @State private var width: CGFloat = 0
+    @State private var page: Page
+    init(j: Journal, b: Binding<Batch>, page: Page = .ingredients) {
+        self.j = j
+        _b = b
+        _page = State(initialValue: page)
+    }
     @State private var stepFilter: String?
-    private var cooking: Bool { !j.edit && page != .notes }
     @FocusState private var naming: Bool
     @Environment(\.colorScheme) private var scheme
     private var colors: CookbookColors { CookbookColors(dark: scheme == .dark) }
+    /// Read mode has Recipe and Notes; Edit mode has Ingredients and Method. Notes are taken while reading.
+    private var shown: Page {
+        if j.edit { return page == .notes ? .ingredients : page }
+        return page == .notes ? .notes : .ingredients
+    }
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Picker(
-                    "Batch section",
-                    selection: Binding(get: { cooking ? .ingredients : page }, set: { page = $0 })
-                ) {
+                Picker("Batch section", selection: Binding(get: { shown }, set: { page = $0 })) {
                     if j.edit {
-                        ForEach(Page.allCases, id: \.self) { tab in Text(tab.rawValue).tag(tab) }
+                        Text(Page.ingredients.rawValue).tag(Page.ingredients)
+                        Text(Page.method.rawValue).tag(Page.method)
                     } else {
                         Text("Recipe").tag(Page.ingredients)
                         Text(Page.notes.rawValue).tag(Page.notes)
                     }
-                }.help(
-                    j.edit
-                        ? "Switch between Ingredients, Method and Notes. Notes includes dated tastings."
-                        : "Show ingredients and method together, or notes and tastings"
-                )
-                .labelsHidden().pickerStyle(
-                    .segmented
-                ).frame(maxWidth: 420)
+                }.help("Recipe and Notes while reading; Ingredients and Method while editing")
+                    .labelsHidden().pickerStyle(.segmented).frame(maxWidth: 420)
                 Spacer(minLength: 4)
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
@@ -51,27 +51,21 @@ struct Editor: View {
                     VStack(alignment: .leading, spacing: 18) {
                         header
                         plan
-                        if cooking {
-                            recipe(scroll)
-                        } else {
-                            heading(page.rawValue)
-                            switch page {
-                            case .ingredients: ingredients(scroll)
-                            case .method: method
-                            case .notes:
-                                note("Cooking notes", text: $b.notes)
-                                note("Try next time", text: $b.next)
-                                heading("Tastings")
-                                tastings
-                                usedIn
-                            }
+                        switch (j.edit, shown) {
+                        case (false, .notes): notes
+                        case (false, _): recipe(scroll)
+                        case (true, .method):
+                            heading(Page.method.rawValue)
+                            method(editing: true)
+                        case (true, _):
+                            heading(Page.ingredients.rawValue)
+                            ingredients(scroll, editing: true)
                         }
                     }.padding(.horizontal, 24).padding(.vertical, 22).frame(
                         maxWidth: 1080, alignment: .leading
-                    ).onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
-                        .frame(maxWidth: .infinity)
-                }.id(cooking ? .ingredients : page)
-                    .modifier(ReadingSelection(reading: !j.edit))
+                    )
+                    .frame(maxWidth: .infinity)
+                }.id(shown)
             }
         }
         .background(colors.paper)
@@ -85,22 +79,24 @@ struct Editor: View {
         }
     }
     // Read mode shows ingredients beside the method when there is room, so cooking needs no tab switch.
-    @ViewBuilder func recipe(_ scroll: ScrollViewProxy) -> some View {
-        let wide = width >= 860
-        let layout =
-            wide
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
-        layout {
+    func recipe(_ scroll: ScrollViewProxy) -> some View {
+        CookingColumns {
             VStack(alignment: .leading, spacing: 10) {
                 heading("Ingredients")
-                ingredients(scroll)
-            }.frame(width: wide ? min(380, width * 0.38) : nil, alignment: .leading)
+                ingredients(scroll, editing: false)
+            }.frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .leading, spacing: 14) {
                 heading("Method")
-                method
+                method(editing: false)
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }
+        }.textSelection(.enabled)
+    }
+    @ViewBuilder var notes: some View {
+        bullets("Cooking notes", "What happened in the kitchen?", text: $b.notes)
+        bullets("Try next time", "What would you change?", text: $b.next)
+        heading("Tastings")
+        tastings
+        usedIn
     }
     @ViewBuilder var usedIn: some View {
         let uses = j.components.uses(of: j.recipe.id, batch: b.id)
@@ -115,49 +111,40 @@ struct Editor: View {
             }
         }
     }
+    /// Shown on every page once filled, and always on Notes so it can be written while reading.
     @ViewBuilder var plan: some View {
-        let text = b.plan ?? ""
-        if j.edit || !text.isEmpty {
+        if shown == .notes || !(b.plan ?? "").isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Label(
                     "Changes for this batch"
                         + (j.recipe.base(of: b).map { " · from #\($0.number)" } ?? ""),
                     systemImage: "lightbulb"
                 ).font(.headline).foregroundStyle(.secondary)
-                if j.edit {
-                    TextField(
-                        "What are you changing this time, and why?",
-                        text: Binding(get: { text }, set: { b.plan = $0.isEmpty ? nil : $0 }), axis: .vertical
-                    ).textFieldStyle(.plain).lineLimit(1...)
-                } else {
-                    Text(text)
-                }
+                BulletList(
+                    text: Binding(get: { b.plan ?? "" }, set: { b.plan = $0.isEmpty ? nil : $0 }),
+                    placeholder: "What are you changing this time, and why?", snapshot: j.snapshot)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(
                 .orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
         }
     }
     @ViewBuilder var tastings: some View {
         ForEach($b.tastings) { $t in
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     DatePicker("Tasted", selection: $t.date).help("Change the date and time of this tasting")
-                        .labelsHidden().disabled(!j.edit)
+                        .labelsHidden()
                     Spacer()
-                    if j.edit {
-                        Button("Remove tasting", systemImage: "minus.circle") {
-                            let id = t.id
-                            j.snapshot()
-                            b.tastings.removeAll { $0.id == id }
-                        }.help("Remove this tasting and its notes").labelStyle(.iconOnly)
-                    }
+                    Button("Remove tasting", systemImage: "minus.circle") {
+                        let id = t.id
+                        j.snapshot()
+                        b.tastings.removeAll { $0.id == id }
+                    }.help("Remove this tasting and its notes").labelStyle(.iconOnly).buttonStyle(.borderless)
                 }
-                note("Tasting notes", text: $t.notes)
-            }.padding().background(
-                .quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+                BulletList(text: $t.notes, placeholder: "How did it taste?", snapshot: j.snapshot)
+            }.padding().background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
         }
         Button("Add Tasting", systemImage: "plus") {
             j.snapshot()
-            j.edit = true
             b.tastings.append(Tasting())
         }.help("Record another dated tasting")
     }
@@ -171,21 +158,10 @@ struct Editor: View {
             Rectangle().fill(colors.herb.opacity(0.28)).frame(height: 1)
         }.padding(.top, 10)
     }
-    @ViewBuilder func note(_ label: String, text: Binding<String>) -> some View {
-        VStack(alignment: .leading) {
+    func bullets(_ label: String, _ placeholder: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.headline).foregroundStyle(.secondary)
-            if j.edit {
-                TextField(
-                    label == "Try next time"
-                        ? "What would you change?"
-                        : label == "Cooking notes" ? "What happened in the kitchen?" : "How did it taste?",
-                    text: text, axis: .vertical
-                )
-                .lineLimit(2...).textFieldStyle(.plain).padding(10).background(
-                    colors.herb.opacity(0.065), in: RoundedRectangle(cornerRadius: 8))
-            } else {
-                Text(text.wrappedValue.isEmpty ? "—" : text.wrappedValue)
-            }
+            BulletList(text: text, placeholder: placeholder, snapshot: j.snapshot)
         }
     }
     @ViewBuilder var header: some View {
@@ -227,10 +203,10 @@ struct Editor: View {
             }
         }
     }
-    @ViewBuilder func ingredients(_ scroll: ScrollViewProxy) -> some View {
-        if j.edit {
+    @ViewBuilder func ingredients(_ scroll: ScrollViewProxy, editing: Bool) -> some View {
+        if editing {
             IngredientList(journal: j, batch: $b, scroll: scroll)
-            trackedValues
+            trackedValues(editing: editing)
         } else {
             let sections = b.layout.sections
             ForEach(sections) { section in
@@ -238,23 +214,24 @@ struct Editor: View {
                     Text(section.label).font(.headline).foregroundStyle(colors.herb)
                 }
                 ForEach(section.rows) { i in
-                    HStack(alignment: .firstTextBaseline) {
+                    HStack(alignment: .top, spacing: 8) {
                         Text(i.amount + " " + i.unit).monospacedDigit().bold().frame(
                             width: 78, alignment: .trailing
                         ).foregroundStyle(colors.paprika)
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(i.name).font(.headline)
-                                if let link = i.component {
-                                    ComponentBadge(journal: j, id: i.id, link: link, editable: false)
-                                }
-                            }
-                            if !i.prep.isEmpty { Text(i.prep).foregroundStyle(.secondary) }
+                        if i.prep.isEmpty {
+                            Text(i.name).font(.headline)
+                        } else {
+                            Text(
+                                "\(Text(i.name).font(.headline))\n\(Text(i.prep).foregroundStyle(.secondary))"
+                            )
+                        }
+                        if let link = i.component {
+                            ComponentBadge(journal: j, id: i.id, link: link, editable: false)
                         }
                     }
                 }
             }
-            trackedValues
+            trackedValues(editing: editing)
         }
     }
     func addValue(_ value: TrackedValue) -> TrackedValue {
@@ -270,11 +247,11 @@ struct Editor: View {
         j.snapshot()
         b.values[i] = value
     }
-    @ViewBuilder var trackedValues: some View {
-        if j.edit || !b.values.isEmpty {
+    @ViewBuilder func trackedValues(editing: Bool) -> some View {
+        if editing || !b.values.isEmpty {
             heading("Tracked values")
         }
-        if j.edit {
+        if editing {
             if b.values.isEmpty {
                 Text(
                     "Track a temperature, time or amount to compare it between batches. Or select one in a step and choose Track Value."
@@ -313,39 +290,46 @@ struct Editor: View {
         j.snapshot()
         b.steps.swapAt(index, index + delta)
     }
-    @ViewBuilder var method: some View {
-        let groups = b.stepGroups
-        let filter = j.edit ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
-        if j.edit {
+    /// Takes the mode explicitly so a page being replaced is not re-rendered in the new mode.
+    @ViewBuilder func method(editing: Bool) -> some View {
+        let tagged = b.groupsByStep
+        let groups = b.layout.sections.map(\.title).filter { title in
+            tagged.values.contains { $0.contains(title) }
+        }
+        let filter = editing ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
+        if editing {
             Text("Type @ to insert an ingredient. Click a green amount to change its share.").foregroundStyle(
                 .secondary)
         } else if groups.count > 1 {
             Picker("Show steps", selection: $stepFilter) {
-                Text("All steps").tag(String?.none)
+                Text("All").tag(String?.none)
                 ForEach(groups, id: \.self) { Text($0).tag(String?.some($0)) }
-            }.help("Show only the steps that use one ingredient group").fixedSize()
+            }.pickerStyle(.segmented).labelsHidden().help("Show only the steps that use one ingredient group")
         }
-        ForEach(b.steps.filter { filter == nil || b.groups(of: $0).contains(filter!) }) { step in
-            HStack(alignment: .top) {
-                Text("\((b.steps.firstIndex(where:{$0.id==step.id}) ?? 0)+1)").bold().frame(
-                    width: 25, height: 25
-                ).foregroundStyle(colors.paper).background(colors.herb, in: Circle())
-                VStack(alignment: .leading, spacing: 4) {
-                    let tags = b.groups(of: step)
-                    if !tags.isEmpty {
-                        HStack(spacing: 4) {
-                            ForEach(tags, id: \.self) { tag in
-                                Text(tag).font(.caption.weight(.medium)).foregroundStyle(colors.herb)
-                                    .padding(.horizontal, 6).padding(.vertical, 1)
-                                    .background(colors.herb.opacity(0.12), in: Capsule())
-                            }
-                        }.help("Ingredient groups used in this step")
+        ForEach(Array(b.steps.enumerated()), id: \.element.id) { index, step in
+            let tags = tagged[step.id] ?? []
+            if filter == nil || tags.contains(filter!) {
+                HStack(alignment: .top, spacing: 10) {
+                    Text("\(index + 1)").bold().frame(width: 25, height: 25).foregroundStyle(colors.paper)
+                        .background(colors.herb, in: Circle())
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !tags.isEmpty {
+                            Text(tags.joined(separator: " · ")).font(.caption.weight(.medium))
+                                .foregroundStyle(colors.herb).help("Ingredient groups used in this step")
+                        }
+                        if editing {
+                            stepEditor(step)
+                        } else {
+                            TimedInstruction(
+                                batchID: b.id, stepID: step.id, text: b.render(step.text),
+                                recipe: j.recipe.name,
+                                batch: b.number, step: index + 1)
+                        }
                     }
-                    stepBody(step)
                 }
             }
         }
-        if j.edit {
+        if editing {
             Button("Add Step", systemImage: "plus") {
                 j.snapshot()
                 b.steps.append(Step())
@@ -355,34 +339,176 @@ struct Editor: View {
             }
         }
     }
-    @ViewBuilder func stepBody(_ step: Step) -> some View {
+    func stepEditor(_ step: Step) -> some View {
         HStack(alignment: .top) {
-            if j.edit {
-                StepEditor(
-                    step: Binding(
-                        get: { step },
-                        set: { updated in
-                            if let index = b.steps.firstIndex(where: { $0.id == updated.id }) {
-                                b.steps[index] = updated
-                            }
-                        }), batch: b, track: addValue, update: updateValue)
-                Menu("Step options", systemImage: "ellipsis") {
-                    Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")
-                    Button("Move Down") { moveStep(step.id, 1) }.help("Move this step later")
-                    Button("Remove Step", role: .destructive) {
-                        let id = step.id
-                        j.snapshot()
-                        b.steps.removeAll { $0.id == id }
-                    }.help("Delete this instruction")
-                }.help("Reorder or remove this step").labelStyle(.iconOnly).menuStyle(.borderlessButton)
-                    .fixedSize()
-            } else {
-                TimedInstruction(
-                    batchID: b.id, stepID: step.id, text: b.render(step.text), recipe: j.recipe.name,
-                    batch: b.number,
-                    step: (b.steps.firstIndex { $0.id == step.id } ?? 0) + 1)
-            }
+            StepEditor(
+                step: Binding(
+                    get: { step },
+                    set: { updated in
+                        if let index = b.steps.firstIndex(where: { $0.id == updated.id }) {
+                            b.steps[index] = updated
+                        }
+                    }), batch: b, track: addValue, update: updateValue)
+            Menu("Step options", systemImage: "ellipsis") {
+                Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")
+                Button("Move Down") { moveStep(step.id, 1) }.help("Move this step later")
+                Button("Remove Step", role: .destructive) {
+                    let id = step.id
+                    j.snapshot()
+                    b.steps.removeAll { $0.id == id }
+                }.help("Delete this instruction")
+            }.help("Reorder or remove this step").labelStyle(.iconOnly).menuStyle(.borderlessButton)
+                .fixedSize()
         }
+    }
+}
+
+/// Ingredients beside the method when the proposed width allows, stacked otherwise. Reading the
+/// proposal directly avoids a measured-width state that re-renders the whole page.
+struct CookingColumns: Layout {
+    var threshold: CGFloat = 860
+    var spacing: CGFloat = 32
+    var stacked: CGFloat = 18
+    private func columns(_ width: CGFloat) -> (CGFloat, CGFloat)? {
+        guard width >= threshold else { return nil }
+        let left = min(380, width * 0.38)
+        return (left, width - left - spacing)
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        guard let width = proposal.width else {
+            let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+            return CGSize(
+                width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).reduce(stacked, +))
+        }
+        if let (left, right) = columns(width) {
+            let heights = [
+                subviews[0].sizeThatFits(ProposedViewSize(width: left, height: nil)).height,
+                subviews[1].sizeThatFits(ProposedViewSize(width: right, height: nil)).height,
+            ]
+            return CGSize(width: width, height: heights.max() ?? 0)
+        }
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(stacked, +))
+    }
+    // The default asks every subview for alignment guides, which costs a full layout pass.
+    func explicitAlignment(
+        of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? { nil }
+    func explicitAlignment(
+        of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+        cache: inout ()
+    ) -> CGFloat? { nil }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        if let (left, right) = columns(bounds.width) {
+            subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: left, height: nil))
+            subviews[1].place(
+                at: CGPoint(x: bounds.minX + left + spacing, y: bounds.minY),
+                proposal: ProposedViewSize(width: right, height: nil))
+        } else {
+            let full = ProposedViewSize(width: bounds.width, height: nil)
+            subviews[0].place(at: bounds.origin, proposal: full)
+            let top = subviews[0].sizeThatFits(full).height + stacked
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + top), proposal: full)
+        }
+    }
+}
+
+/// Editable bullets with stable identities. An empty bullet being typed exists only here: the stored
+/// String cannot tell "no bullets" from "one empty bullet".
+struct BulletDraft: Equatable {
+    struct Item: Identifiable, Equatable {
+        let id = UUID()
+        var text: String
+    }
+    private(set) var items: [Item]
+    init(_ text: String) { items = Bullets.lines(text).map { Item(text: $0) } }
+    var text: String { Bullets.join(items.map(\.text)) }
+
+    mutating func add(after id: Item.ID? = nil) -> Item.ID {
+        let item = Item(text: "")
+        if let id, let i = items.firstIndex(where: { $0.id == id }) {
+            items.insert(item, at: i + 1)
+        } else {
+            items.removeAll { $0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+            items.append(item)
+        }
+        return item.id
+    }
+    /// Pasted or typed line breaks become separate bullets. Returns the bullet to focus.
+    mutating func update(_ id: Item.ID, to value: String) -> Item.ID? {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return nil }
+        let parts = Bullets.split(value)
+        items[i].text = parts[0]
+        let extra = parts.dropFirst().map { Item(text: $0) }
+        items.insert(contentsOf: extra, at: i + 1)
+        return extra.last?.id
+    }
+    mutating func remove(_ id: Item.ID) { items.removeAll { $0.id == id } }
+    mutating func prune() { items.removeAll { $0.text.trimmingCharacters(in: .whitespaces).isEmpty } }
+}
+
+struct BulletList: View {
+    @Binding var text: String
+    let placeholder: String
+    let snapshot: () -> Void
+    @State private var draft: BulletDraft
+    @FocusState private var focus: BulletDraft.Item.ID?
+
+    init(text: Binding<String>, placeholder: String, snapshot: @escaping () -> Void) {
+        _text = text
+        self.placeholder = placeholder
+        self.snapshot = snapshot
+        _draft = State(initialValue: BulletDraft(text.wrappedValue))
+    }
+
+    private func change(_ edit: (inout BulletDraft) -> Void) {
+        edit(&draft)
+        if draft.text != text { text = draft.text }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(draft.items) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("•").foregroundStyle(.secondary)
+                    TextField(
+                        placeholder,
+                        text: Binding(
+                            get: { draft.items.first { $0.id == item.id }?.text ?? "" },
+                            set: { value in
+                                var next: BulletDraft.Item.ID?
+                                change { next = $0.update(item.id, to: value) }
+                                if let next { focus = next }
+                            })
+                    )
+                    .textFieldStyle(.plain).focused($focus, equals: item.id)
+                    .onSubmit {
+                        guard !item.text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                        var next: BulletDraft.Item.ID?
+                        change { next = $0.add(after: item.id) }
+                        focus = next
+                    }
+                    Button("Remove note", systemImage: "xmark") {
+                        snapshot()
+                        change { $0.remove(item.id) }
+                    }.labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.tertiary)
+                        .help("Remove this note")
+                }
+            }
+            Button(draft.items.isEmpty ? placeholder : "Add note", systemImage: "plus") {
+                snapshot()
+                var next: BulletDraft.Item.ID?
+                change { next = $0.add() }
+                focus = next
+            }.buttonStyle(.borderless).foregroundStyle(.secondary).help("Add a bullet point")
+        }
+        // Empty bullets are dropped once editing moves on, so a stray Return leaves nothing behind.
+        .onChange(of: focus) { _, now in if now == nil { change { $0.prune() } } }
+        // Undo, switching batches or other outside edits replace the draft.
+        .onChange(of: text) { _, now in if now != draft.text { draft = BulletDraft(now) } }
     }
 }
 
@@ -671,11 +797,5 @@ struct PortionPanel: View {
                 ).help("Update this ingredient in the step")
             }
         }.padding(10).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-private struct ReadingSelection: ViewModifier {
-    let reading: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if reading { content.textSelection(.enabled) } else { content }
     }
 }

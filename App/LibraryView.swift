@@ -114,12 +114,12 @@ struct LibraryView: View {
                             .help("View changes and tastings over time")
                         Button("Scale", systemImage: "scalemass") { j.panel = .scale }.help(
                             "Preview a different yield or multiplier")
-                        Button(j.edit ? "Read" : "Edit", systemImage: j.edit ? "book" : "pencil") {
-                            j.edit.toggle()
-                        }.help(
-                            j.edit
-                                ? "Read mode — hide editing controls and show ingredient amounts"
-                                : "Edit mode — change this recipe and batch")
+                        // A fixed control: changing a toolbar item's label or image rebuilds the AppKit toolbar.
+                        Picker("Mode", selection: $j.edit) {
+                            Label("Read", systemImage: "book").tag(false)
+                            Label("Edit", systemImage: "pencil").tag(true)
+                        }.pickerStyle(.segmented).help(
+                            "Read to cook and take notes. Edit to change ingredients and method.")
                         Menu("More", systemImage: "ellipsis.circle") {
                             Button(j.recipe.archived ? "Unarchive Recipe" : "Archive Recipe") {
                                 j.snapshot()

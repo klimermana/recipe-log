@@ -112,3 +112,22 @@ import Testing
     #expect(saved.next == original.next)
     #expect(saved.tastings == original.tastings + [later])
 }
+
+@Test func bulletDraftAddsToEmptyNotesAndKeepsIdentityAcrossRemovals() {
+    var draft = BulletDraft("")
+    let first = draft.add()
+    #expect(draft.items.map(\.text) == [""] && draft.text.isEmpty)
+    _ = draft.update(first, to: "Garlic browned")
+    let second = draft.add(after: first)
+    _ = draft.update(second, to: "")
+    #expect(draft.items.count == 2)
+    let pasted = draft.update(second, to: "Oil too hot\r\nLess salt")
+    #expect(draft.items.map(\.text) == ["Garlic browned", "Oil too hot", "Less salt"])
+    #expect(pasted == draft.items[2].id)
+    draft.remove(first)
+    #expect(draft.items.first?.id == second && draft.text == "Oil too hot\nLess salt")
+    _ = draft.add(after: second)
+    draft.prune()
+    #expect(draft.items.count == 2)
+    #expect(BulletDraft("Old note\r\nSecond line").items.map(\.text) == ["Old note", "Second line"])
+}

@@ -160,11 +160,7 @@ enum Panel: String, Identifiable {
         } catch { self.error = error.localizedDescription }
     }
     /// Other recipes that can be used as a component here, by name.
-    var componentChoices: [Record] {
-        records.filter { $0.key != recipe.id && !$0.archived }.sorted {
-            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-        }
-    }
+    var componentChoices: [(id: UUID, name: String)] { components.choices.filter { $0.id != recipe.id } }
     func link(_ id: Int, to component: UUID) {
         guard component != recipe.id, let i = batch.ingredients.firstIndex(where: { $0.id == id }) else {
             return
