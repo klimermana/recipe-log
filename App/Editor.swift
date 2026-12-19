@@ -13,20 +13,32 @@ struct Editor: View {
         case notes = "Notes"
     }
     @State private var page = Page.ingredients
+    @State private var width: CGFloat = 0
+    private var cooking: Bool { !j.edit && page != .notes }
     @FocusState private var naming: Bool
     @Environment(\.colorScheme) private var scheme
     private var colors: CookbookColors { CookbookColors(dark: scheme == .dark) }
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Picker("Batch section", selection: $page) {
-                    ForEach(Page.allCases, id: \.self) { tab in
-                        Text(tab.rawValue).tag(tab)
+                Picker(
+                    "Batch section",
+                    selection: Binding(get: { cooking ? .ingredients : page }, set: { page = $0 })
+                ) {
+                    if j.edit {
+                        ForEach(Page.allCases, id: \.self) { tab in Text(tab.rawValue).tag(tab) }
+                    } else {
+                        Text("Recipe").tag(Page.ingredients)
+                        Text(Page.notes.rawValue).tag(Page.notes)
                     }
-                }.help("Switch between Ingredients, Method and Notes. Notes includes dated tastings.")
-                    .labelsHidden().pickerStyle(
-                        .segmented
-                    ).frame(maxWidth: 420)
+                }.help(
+                    j.edit
+                        ? "Switch between Ingredients, Method and Notes. Notes includes dated tastings."
+                        : "Show ingredients and method together, or notes and tastings"
+                )
+                .labelsHidden().pickerStyle(
+                    .segmented
+                ).frame(maxWidth: 420)
                 Spacer(minLength: 4)
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
@@ -38,20 +50,25 @@ struct Editor: View {
                     VStack(alignment: .leading, spacing: 18) {
                         header
                         plan
-                        heading(page.rawValue)
-                        switch page {
-                        case .ingredients: ingredients(scroll)
-                        case .method: method
-                        case .notes:
-                            note("Cooking notes", text: $b.notes)
-                            note("Try next time", text: $b.next)
-                            heading("Tastings")
-                            tastings
+                        if cooking {
+                            recipe(scroll)
+                        } else {
+                            heading(page.rawValue)
+                            switch page {
+                            case .ingredients: ingredients(scroll)
+                            case .method: method
+                            case .notes:
+                                note("Cooking notes", text: $b.notes)
+                                note("Try next time", text: $b.next)
+                                heading("Tastings")
+                                tastings
+                            }
                         }
                     }.padding(.horizontal, 24).padding(.vertical, 22).frame(
                         maxWidth: 1080, alignment: .leading
-                    ).frame(maxWidth: .infinity)
-                }.id(page)
+                    ).onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
+                        .frame(maxWidth: .infinity)
+                }.id(cooking ? .ingredients : page)
                     .modifier(ReadingSelection(reading: !j.edit))
             }
         }
@@ -63,6 +80,24 @@ struct Editor: View {
                 page = .method
                 j.importedMethodID = nil
             }
+        }
+    }
+    // Read mode shows ingredients beside the method when there is room, so cooking needs no tab switch.
+    @ViewBuilder func recipe(_ scroll: ScrollViewProxy) -> some View {
+        let wide = width >= 860
+        let layout =
+            wide
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 32))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 18))
+        layout {
+            VStack(alignment: .leading, spacing: 10) {
+                heading("Ingredients")
+                ingredients(scroll)
+            }.frame(width: wide ? min(380, width * 0.38) : nil, alignment: .leading)
+            VStack(alignment: .leading, spacing: 14) {
+                heading("Method")
+                method
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     @ViewBuilder var plan: some View {
@@ -191,8 +226,10 @@ struct Editor: View {
                         Text(i.amount + " " + i.unit).monospacedDigit().bold().frame(
                             width: 78, alignment: .trailing
                         ).foregroundStyle(colors.paprika)
-                        Text(i.name).font(.headline)
-                        Text(i.prep).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(i.name).font(.headline)
+                            if !i.prep.isEmpty { Text(i.prep).foregroundStyle(.secondary) }
+                        }
                     }
                 }
             }

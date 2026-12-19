@@ -68,6 +68,13 @@ struct LibraryView: View {
                         ForEach(j.recipe.batches.reversed()) { batch in
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(batch.label).fontWeight(.medium)
+                                if let base = j.recipe.base(of: batch) {
+                                    let summary = Comparison(base, batch).summary
+                                    if !summary.isEmpty {
+                                        Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                            .help("Changed since #\(base.number)")
+                                    }
+                                }
                                 if !batch.title.isEmpty {
                                     Text(batch.date, style: .date).font(.caption).foregroundStyle(.secondary)
                                 }

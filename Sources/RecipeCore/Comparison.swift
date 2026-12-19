@@ -3,6 +3,14 @@ import Foundation
 public struct Comparison: Sendable {
     public var factor: Double?
     public var changes = [String]()
+    /// Names of changed ingredients, then "Yield" and "Method" when those changed.
+    public var changed = [String]()
+    /// A short line for lists: changed names only, so it never needs generated prose.
+    public var summary: String {
+        if let factor, changed.allSatisfy({ $0 == "Yield" }) { return "Scaled \(Amount.show(factor))×" }
+        let shown = changed.prefix(3).joined(separator: ", ")
+        return changed.count > 3 ? shown + " +\(changed.count - 3)" : shown
+    }
     public init(_ a: Batch, _ b: Batch) {
         let old = Dictionary(uniqueKeysWithValues: a.ingredients.map { ($0.id, $0) })
         let new = Dictionary(uniqueKeysWithValues: b.ingredients.map { ($0.id, $0) })
@@ -25,15 +33,26 @@ public struct Comparison: Sendable {
         for i in a.ingredients {
             guard let j = new[i.id] else {
                 changes.append("− " + description(i))
+                changed.append(i.name)
                 continue
             }
-            if i != j && factor == nil { changes.append(description(i) + " → " + description(j)) }
+            if i != j && factor == nil {
+                changes.append(description(i) + " → " + description(j))
+                changed.append(j.name)
+            }
         }
-        for j in b.ingredients where old[j.id] == nil { changes.append("+ " + description(j)) }
+        for j in b.ingredients where old[j.id] == nil {
+            changes.append("+ " + description(j))
+            changed.append(j.name)
+        }
+        changed = changed.filter { !$0.isEmpty }
         if a.yieldAmount != b.yieldAmount || a.yieldUnit != b.yieldUnit {
             changes.append("Yield: \(a.yieldAmount) \(a.yieldUnit) → \(b.yieldAmount) \(b.yieldUnit)")
+            changed.append("Yield")
         }
-        changes += Self.steps(a, b)
+        let steps = Self.steps(a, b)
+        if !steps.isEmpty { changed.append("Method") }
+        changes += steps
     }
 
     // Steps keep their IDs across batches, so an inserted step leaves the others unchanged. A step

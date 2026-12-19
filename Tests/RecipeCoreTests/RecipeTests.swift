@@ -160,3 +160,18 @@ func chili() -> Recipe {
     r.duplicate()
     #expect(r.latest.plan == nil)
 }
+
+@Test func summaryNamesChangedIngredientsOnly() {
+    let a = chili().latest
+    var b = a
+    #expect(Comparison(a, b).summary.isEmpty)
+    #expect(Comparison(a, a.scaled(2)).summary == "Scaled 2×")
+    b.ingredients[0].amount = "120"
+    b.ingredients.append(Ingredient(4, "sugar", "1", "tsp"))
+    #expect(Comparison(a, b).summary == "peanut oil, sugar")
+    b.ingredients.removeAll { $0.id == 2 }
+    b.ingredients.append(Ingredient(5, "MSG", "1", "tsp"))
+    b.steps[0].text = "Heat [1] slowly."
+    #expect(Comparison(a, b).summary == "peanut oil, shallots, sugar +2")
+    #expect(Comparison(a, b).changed == ["peanut oil", "shallots", "sugar", "MSG", "Method"])
+}
