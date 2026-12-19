@@ -4,7 +4,7 @@ import Testing
 
 func chili() -> Recipe {
     var r = Recipe("Chili Crisp")
-    var b = r.source
+    var b = r.latest
     b.ingredients = [
         Ingredient(1, "peanut oil", "150", "ml"), Ingredient(2, "shallots", "35", "g"),
         Ingredient(3, "salt", "to taste"),
@@ -14,11 +14,9 @@ func chili() -> Recipe {
     b.steps = [Step("Heat [1:⅔] to 140°C. Add [2]."), Step("Reserve [1:⅓]. Add [3].")]
     b.notes = "Garlic browned quickly."
     b.next = "Lower temperature."
-    b.tastings[0].stars = 3
     b.tastings[0].notes = "Too bitter"
     r.batches = [b]
     r.nextKey = 4
-    r.complete(b.id)
     return r
 }
 @Test func amounts() {
@@ -29,7 +27,7 @@ func chili() -> Recipe {
     for s in ["to taste", "pinch", "1/0", "NaN", "-1", "∞", ""] { #expect(Amount.parse(s) == nil) }
 }
 @Test func scaleAndRender() {
-    let b = chili().source
+    let b = chili().latest
     #expect(b.factor(for: "3") == 1.5)
     #expect(b.factor(for: "0") == nil)
     var scaled = b.scaled(2)
@@ -44,37 +42,41 @@ func chili() -> Recipe {
     scaled.ingredients.removeLast()
     #expect(scaled.render("[1]").contains("Missing"))
 }
-@Test func preferredBranch() {
+@Test func newBatchCopiesLatestOrChosenBatchWithFreshNotes() {
     var r = chili()
-    let original = r.source
+    let original = r.latest
     r.duplicate()
     #expect(r.batches[1].parent == original.id)
-    #expect(r.batches[1].notes.isEmpty && r.batches[1].rating == nil)
+    #expect(r.batches[1].notes.isEmpty && r.batches[1].tastings.allSatisfy { $0.notes.isEmpty })
     r.batches[1].ingredients[0].amount = "120"
-    r.complete(r.batches[1].id)
     r.duplicate()
-    #expect(r.batches[2].ingredients == original.ingredients)
-    r.preferred = r.batches[1].id
-    r.duplicate()
-    #expect(r.batches[3].ingredients[0].amount == "120")
+    #expect(r.batches[2].ingredients[0].amount == "120")
+    #expect(r.base(of: r.batches[2])?.id == r.batches[1].id)
     r.duplicate(original)
-    #expect(r.batches[4].ingredients == original.ingredients)
-    let diff = Comparison(original, r.source)
+    #expect(r.batches[3].ingredients == original.ingredients)
+    let diff = Comparison(original, r.batches[2])
     #expect(diff.factor == nil && diff.changes.count == 1)
+}
+@Test func librariesWithRetiredStatesAndRatingsStillLoad() throws {
+    let r = chili()
+    var json = try #require(
+        JSONSerialization.jsonObject(with: JSONEncoder().encode(Backup([r]))) as? [String: Any])
+    var recipes = try #require(json["recipes"] as? [[String: Any]])
+    var batches = try #require(recipes[0]["batches"] as? [[String: Any]])
+    var tastings = try #require(batches[0]["tastings"] as? [[String: Any]])
+    tastings[0]["stars"] = 4
+    batches[0]["tastings"] = tastings
+    batches[0]["complete"] = true
+    recipes[0]["batches"] = batches
+    recipes[0]["preferred"] = r.latest.id.uuidString
+    json["recipes"] = recipes
+    let restored = try Backup.read(JSONSerialization.data(withJSONObject: json))
+    #expect(restored.recipes == [r])
 }
 @Test func aliasAndCustom() {
     #expect(Catalog.shared.matches("green onion").contains("Scallions"))
     #expect(Catalog.shared.matches("jalapeno").contains("Jalapeño"))
     #expect(Catalog.shared.matches("pep", recent: ["Pepper blend"]).first == "Pepper blend")
-}
-@Test func latestRating() {
-    var b = chili().source
-    var t = Tasting()
-    t.date = b.tastings[0].date.addingTimeInterval(100)
-    t.stars = 5
-    b.tastings.insert(t, at: 0)
-    b.tastings.append(Tasting())
-    #expect(b.rating == 5)
 }
 @Test @MainActor func persistenceAndRestore() throws {
     let library = try Library(memory: true)
@@ -113,13 +115,12 @@ func chili() -> Recipe {
     }
     let reopened = try Library(url: url)
     let record = try #require(reopened.records().first)
-    #expect(record.draft)
     #expect(try record.load() == recipe)
     #expect(record.names.contains("shallots"))
 }
 
 @Test func unlinkedIngredientShowsQuantity() {
-    let b = chili().source
+    let b = chili().latest
     #expect(b.render("Fry shallots.").contains("35 g shallots"))
     #expect(b.scaled(2).render("Fry shallots.").contains("70 g shallots"))
 }

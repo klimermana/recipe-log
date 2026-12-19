@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 #endif
 
 enum Panel: String, Identifiable {
-    case compare, scale, progress
+    case compare, scale, history
     var id: String { rawValue }
 }
 @Observable @MainActor final class Journal {
@@ -29,7 +29,7 @@ enum Panel: String, Identifiable {
     private var dirty = false
     private(set) var recent = [String]()
     var batch: Batch {
-        get { recipe.batches.first { $0.id == selected } ?? recipe.source }
+        get { recipe.batches.first { $0.id == selected } ?? recipe.latest }
         set {
             if let i = recipe.batches.firstIndex(where: { $0.id == newValue.id }) {
                 recipe.batches[i] = newValue
@@ -103,10 +103,10 @@ enum Panel: String, Identifiable {
             let next = try record?.load() ?? Recipe()
             loading = true
             recipe = next
-            selected = next.source.id
+            selected = next.latest.id
             active = true
             loading = false
-            edit = !batch.complete
+            edit = batch.isBlank
             undo?.removeAllActions(withTarget: self)
             if record == nil {
                 search = ""
@@ -139,8 +139,8 @@ enum Panel: String, Identifiable {
         snapshot()
         recipe.deleteBatch(id)
         if selected == id {
-            selected = recipe.source.id
-            edit = !batch.complete
+            selected = recipe.latest.id
+            edit = batch.isBlank
         }
         flush()
     }
@@ -266,14 +266,9 @@ enum Panel: String, Identifiable {
                 Button("New Recipe") { journal.open(nil) }.help("Start a new recipe").keyboardShortcut("n")
                     .disabled(
                         journal.library == nil)
-                Button("New Batch") { journal.duplicate() }.help("Start a new draft from the preferred batch")
-                    .keyboardShortcut(
-                        "n", modifiers: [.command, .shift]
-                    ).disabled(!journal.active)
-                Button("Duplicate Selected Batch") { journal.duplicate(journal.batch) }.help(
-                    "Copy the selected batch into a new draft"
-                ).keyboardShortcut("d")
-                    .disabled(!journal.active)
+                Button("New Batch") { journal.duplicate(journal.batch) }.help(
+                    "Start a new batch from the batch you are viewing"
+                ).keyboardShortcut("n", modifiers: [.command, .shift]).disabled(!journal.active)
                 Divider()
                 Button("Import Method…") { journal.chooseMethod() }
                     .help("Fill a blank method from a batch-specific JSON file")
@@ -298,7 +293,7 @@ enum Panel: String, Identifiable {
                     ).disabled(!journal.active || journal.recipe.batches.count < 2)
                 Button("Scale…") { journal.panel = .scale }.help("Preview scaled quantities").disabled(
                     !journal.active)
-                Button("Progress…") { journal.panel = .progress }.help("See ratings and changes over time")
+                Button("History…") { journal.panel = .history }.help("See changes and tastings over time")
                     .disabled(!journal.active)
             }
         }

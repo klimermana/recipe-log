@@ -14,10 +14,10 @@ import Testing
     let original = try #require(journal.current)
     // The release benchmark also runs on the main actor and can delay the save task.
     let timeout = ContinuousClock.now + .seconds(8)
-    while try original.load().source.next != "Toast the spices", ContinuousClock.now < timeout {
+    while try original.load().latest.next != "Toast the spices", ContinuousClock.now < timeout {
         try await Task.sleep(for: .milliseconds(50))
     }
-    #expect(try original.load().source.next == "Toast the spices")
+    #expect(try original.load().latest.next == "Toast the spices")
     journal.duplicate(factor: 2)
     #expect(journal.batch.ingredients.first?.amount == "300")
     undo.undo()
@@ -50,16 +50,14 @@ import Testing
     #expect(!journal.batch.ingredients.contains { $0.unit == "oz" })
     #expect(journal.flush())
     let saved = try #require(journal.current).load()
-    #expect(saved.source.ingredients.last?.prep == "toasted")
-    #expect(saved.source.ingredients.last?.unit == "tbsp")
+    #expect(saved.batches[0].ingredients.last?.prep == "toasted")
+    #expect(saved.batches[0].ingredients.last?.unit == "tbsp")
 }
 
-@Test @MainActor func deletePreferredBatchPreservesSelectedDraftAndSupportsUndo() throws {
+@Test @MainActor func deleteParentBatchPreservesSelectionAndSupportsUndo() throws {
     var recipe = chili()
-    let first = recipe.source.id
+    let first = recipe.latest.id
     recipe.duplicate()
-    let second = recipe.batches[1].id
-    recipe.complete(second)
     recipe.duplicate()
     let db = try Library(memory: true)
     try db.save(recipe, existing: nil)
@@ -69,8 +67,7 @@ import Testing
     journal.selected = recipe.batches[2].id
     journal.deleteBatch(first)
     #expect(journal.selected == recipe.batches[2].id)
-    #expect(journal.recipe.preferred == second)
-    #expect(journal.recipe.batches.allSatisfy { $0.parent == nil })
+    #expect(journal.recipe.batches.first?.parent == nil)
     let saved = try #require(journal.current).load()
     #expect(saved == journal.recipe)
     _ = try Backup.read(JSONEncoder().encode(Backup([saved])))
@@ -85,12 +82,11 @@ import Testing
     let journal = Journal(store: db)
     journal.duplicate()
     journal.deleteBatch(journal.batch.id)
-    #expect(journal.selected == recipe.source.id)
+    #expect(journal.selected == recipe.latest.id)
     #expect(!journal.edit)
-    journal.deleteBatch(recipe.source.id)
+    journal.deleteBatch(recipe.latest.id)
     #expect(journal.recipe.id == recipe.id)
     #expect(journal.recipe.name == recipe.name)
-    #expect(journal.recipe.preferred == nil)
     #expect(journal.edit)
     #expect(journal.batch.notes.isEmpty)
     #expect(journal.batch.number == 3)
@@ -108,13 +104,11 @@ import Testing
     var later = Tasting()
     later.date = original.tastings[0].date.addingTimeInterval(86400)
     later.notes = "Mellower on day two"
-    later.stars = 4
     journal.batch.tastings.append(later)
     journal.batch.notes = "Toasted spices"
     #expect(journal.flush())
-    let saved = try #require(journal.current).load().source
+    let saved = try #require(journal.current).load().latest
     #expect(saved.notes == "Toasted spices")
     #expect(saved.next == original.next)
     #expect(saved.tastings == original.tastings + [later])
-    #expect(saved.rating == 4)
 }

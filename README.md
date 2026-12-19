@@ -1,6 +1,6 @@
 # Recipe Log
 
-A local kitchen notebook for macOS 15 and newer. Keep each cook as a batch, compare the results, and choose a preferred starting point for the next one.
+A local kitchen notebook for macOS 15 and newer. Keep each cook as a batch, compare the results, and start the next one from whichever version you like.
 
 ## Run on a Mac
 
@@ -18,15 +18,15 @@ Quit any running copy before opening a rebuilt app. If an older build hangs on l
 
 1. Press ⌘N, name the recipe and enter its yield, for example 2 jars. Enter a quantity, pick a unit, and add the ingredient and preparation. Choose No unit for counts or an amount like “to taste.” Changing the unit does not convert the quantity. Existing units outside the list remain visible. Tab through a row and press Return in Prep to add another.
 2. Choose **Method**. In a step, type `Heat @oil` and choose an ingredient. Click the green ingredient amount to change its share. Enter a fraction such as `1/3`, choose a preset, or use Rest to assign the unused portion. For example, ⅔ of 150 ml shows **⅔ · 100 ml peanut oil** in the editor. The share scales with the batch. Choose Remove link to delete a duplicate occurrence.
-3. Open **Notes** for cooking notes, ideas for next time and dated tastings. Click a selected star again to clear the rating. Use **Add Tasting** as the batch ages.
-4. Complete the batch. The first completed batch becomes preferred. Use ⇧⌘N for a new batch from the preferred version, or ⌘D to copy the selected batch. Use ⇧⌘C to compare any pair.
-5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate draft. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
+3. Open **Notes** for cooking notes, ideas for next time and dated tastings. Use **Add Tasting** as the batch ages.
+4. Use ⇧⌘N to start a new batch from the batch you are viewing, the newest by default. To go back to an older version, select it first. Use ⇧⌘C to compare any pair.
+5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate batch. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
 
 ## Manage batches
 
-**Progress** uses the most recent rated tasting for each completed batch. Ratings are optional. **New Batch** copies the preferred batch, falling back to the last batch if none is preferred. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** appears above the new batch for reference.
+**History** lists every batch with its changes from the batch it started from, and its tasting notes. **New Batch** copies the selected batch. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** appears above the new batch for reference.
 
-Right-click a batch or choose **More → Delete Batch…** and review the confirmation. Deleting the preferred batch promotes the latest remaining completed batch if available. Deleting the only batch keeps the recipe with a fresh blank draft. Existing batches keep their numbers. Use ⌘Z before switching recipes to undo.
+Right-click a batch or choose **More → Delete Batch…** and review the confirmation. Deleting the only batch keeps the recipe with a fresh blank batch. Existing batches keep their numbers. Use ⌘Z before switching recipes to undo.
 
 ## Organize ingredients
 

@@ -31,7 +31,7 @@ import Testing
     let before = journal.recent
     #expect(journal.flush())
     #expect(journal.recent == before)
-    #expect(try journal.current?.load().source.ingredients.first?.name == "canol")
+    #expect(try journal.current?.load().latest.ingredients.first?.name == "canol")
     journal.rememberIngredient("Canola oil")
     #expect(journal.recent.first == "Canola oil")
 }

@@ -22,7 +22,7 @@ import Testing
     let records = try db.records()
     #expect(records.count == 500)
     let catalog = Catalog(extra: (0..<10000).map { "Food \($0)" })
-    let base = seed.source
+    let base = seed.latest
     let scaled = base.scaled(2)
     func measure(_ title: String, _ limit: Double, _ work: (Int) throws -> Int) rethrows {
         var samples = [Double]()

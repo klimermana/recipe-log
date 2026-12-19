@@ -11,3 +11,12 @@ All notable changes to this project are documented here. The format follows
 - Batch comparison, scaling by multiplier or target yield, and cooking timers from method durations.
 - Offline ingredient autocomplete with typo tolerance and an optional USDA catalog importer.
 - Library export and restore, and method import from agent-prepared files.
+- History sheet listing each batch's changes and tasting notes.
+
+### Changed
+- New Batch (⇧⌘N) copies the batch being viewed. Opening a recipe or batch starts in Read mode unless
+  the batch is blank.
+
+### Removed
+- Complete and preferred batch states, the Drafts filter and ⌘D. Libraries saved with them still load.
+- Star ratings and the ratings chart. Dated tasting notes remain.

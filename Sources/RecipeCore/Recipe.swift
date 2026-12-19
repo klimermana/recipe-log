@@ -61,16 +61,15 @@ public struct Step: Codable, Identifiable, Equatable, Sendable {
 }
 public struct Tasting: Codable, Identifiable, Equatable, Sendable {
     public var id = UUID(), date = Date(), notes = ""
-    public var stars: Int?
     public init() {}
 }
 public struct Batch: Codable, Identifiable, Equatable, Sendable {
-    public var id = UUID(), parent: UUID?, number = 1, date = Date(), title = "", complete = false
+    public var id = UUID(), parent: UUID?, number = 1, date = Date(), title = ""
     public var yieldAmount = "", yieldUnit = "", notes = "", next = ""
     var ingredientHeaders: [IngredientHeader]?
     public var ingredients = [Ingredient(1)], steps = [Step()], tastings = [Tasting()]
     public init() {}
-    public var rating: Int? { tastings.filter { $0.stars != nil }.max { $0.date < $1.date }?.stars }
+    public var isBlank: Bool { ingredients.allSatisfy { $0.name.isEmpty } }
     public var label: String {
         "#\(number)  " + (title.isEmpty ? date.formatted(date: .abbreviated, time: .omitted) : title)
     }
@@ -137,16 +136,14 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element.text) }
         if include {
             lines += ["", "COOKING NOTES", notes, "", "TRY NEXT TIME", next, "", "TASTINGS"]
-            lines += tastings.map {
-                "\($0.date.formatted())  " + String(repeating: "★", count: $0.stars ?? 0) + " " + $0.notes
-            }
+            lines += tastings.map { "\($0.date.formatted())  " + $0.notes }
         }
         return lines.joined(separator: "\n")
     }
 }
 public struct Recipe: Codable, Identifiable, Equatable, Sendable {
     public var id = UUID(), name = "", tags = "", favorite = false, archived = false
-    public var preferred: UUID?, batches = [Batch()], nextKey = 2
+    public var batches = [Batch()], nextKey = 2
     private var highestDeletedNumber: Int?
     public mutating func deleteBatch(_ id: UUID) {
         guard let index = batches.firstIndex(where: { $0.id == id }) else { return }
@@ -155,7 +152,6 @@ public struct Recipe: Codable, Identifiable, Equatable, Sendable {
         for i in batches.indices where batches[i].parent == id {
             batches[i].parent = nil
         }
-        if preferred == id { preferred = batches.last(where: \.complete)?.id }
         if batches.isEmpty {
             var draft = Batch()
             draft.number = nextBatchNumber
@@ -169,19 +165,19 @@ public struct Recipe: Codable, Identifiable, Equatable, Sendable {
         return (1...).first { !used.contains($0) }!
     }
     public init(_ name: String = "") { self.name = name }
-    public var source: Batch { batches.first { $0.id == preferred } ?? batches.last! }
-    public mutating func complete(_ id: UUID) {
-        guard let i = batches.firstIndex(where: { $0.id == id }) else { return }
-        batches[i].complete = true
-        if preferred == nil { preferred = id }
+    public var latest: Batch { batches.last! }
+    /// The batch a batch was started from, or the one before it when that is unknown.
+    public func base(of batch: Batch) -> Batch? {
+        if let parent = batch.parent, let found = batches.first(where: { $0.id == parent }) { return found }
+        guard let index = batches.firstIndex(where: { $0.id == batch.id }), index > 0 else { return nil }
+        return batches[index - 1]
     }
     public mutating func duplicate(_ original: Batch? = nil, factor: Double = 1) {
-        var b = (original ?? source).scaled(factor)
+        var b = (original ?? latest).scaled(factor)
         b.parent = b.id
         b.id = UUID()
         b.date = Date()
         b.number = nextBatchNumber
-        b.complete = false
         b.title = factor == 1 ? "" : Amount.show(factor) + "×"
         b.notes = ""
         b.next = ""
@@ -199,7 +195,7 @@ public struct Backup: Codable, Sendable {
         }
         for r in backup.recipes {
             let ids = Set(r.batches.map(\.id))
-            guard !ids.isEmpty, ids.count == r.batches.count, r.preferred.map(ids.contains) ?? true,
+            guard !ids.isEmpty, ids.count == r.batches.count,
                 r.nextKey > 0, r.nextKey < Int.max,
                 r.batches.allSatisfy({ b in
                     b.validHeaders && b.number > 0 && b.number < Int.max
@@ -208,7 +204,6 @@ public struct Backup: Codable, Sendable {
                         && Set(b.ingredients.map(\.id)).count == b.ingredients.count
                         && Set(b.steps.map(\.id)).count == b.steps.count
                         && Set(b.tastings.map(\.id)).count == b.tastings.count
-                        && b.tastings.allSatisfy { (1...5).contains($0.stars ?? 1) }
                 })
             else { throw CocoaError(.fileReadCorruptFile) }
         }

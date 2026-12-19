@@ -10,6 +10,7 @@ public enum LibraryV1: VersionedSchema {
         public var tags = ""
         public var archived = false
         public var favorite = false
+        // Retired fields stay in the schema so existing stores open without a migration.
         public var draft = false
         public var count = 0
         public var rating: Int?
@@ -24,10 +25,10 @@ public enum LibraryV1: VersionedSchema {
             tags = recipe.tags
             archived = recipe.archived
             favorite = recipe.favorite
-            draft = recipe.batches.contains { !$0.complete }
+            draft = false
             last = recipe.batches.map(\.date).max() ?? Date()
             count = recipe.batches.count
-            rating = recipe.source.rating
+            rating = nil
             names = recipe.batches.reversed().flatMap { $0.ingredients.map(\.name) }.filter { !$0.isEmpty }
         }
         public func load() throws -> Recipe { try JSONDecoder().decode(Recipe.self, from: data) }

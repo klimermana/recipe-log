@@ -23,7 +23,7 @@ struct Editor: View {
                     ForEach(Page.allCases, id: \.self) { tab in
                         Text(tab.rawValue).tag(tab)
                     }
-                }.help("Switch between Ingredients, Method and Notes. Notes includes tastings and ratings.")
+                }.help("Switch between Ingredients, Method and Notes. Notes includes dated tastings.")
                     .labelsHidden().pickerStyle(
                         .segmented
                     ).frame(maxWidth: 420)
@@ -31,20 +31,6 @@ struct Editor: View {
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
                 TimerButton().fixedSize()
-                if !b.complete {
-                    Button("Complete Batch") {
-                        j.snapshot()
-                        j.recipe.complete(b.id)
-                        j.edit = false
-                        j.flush()
-                    }.help("Mark this batch as cooked and switch to Read mode").buttonStyle(
-                        .borderedProminent)
-                } else if j.recipe.preferred != b.id {
-                    Button("Make Preferred") {
-                        j.snapshot()
-                        j.recipe.preferred = b.id
-                    }.help("Start future batches from this version")
-                }
             }.padding(.horizontal, 20).padding(.vertical, 12)
             Divider()
             ScrollViewReader { scroll in
@@ -92,18 +78,6 @@ struct Editor: View {
                     DatePicker("Tasted", selection: $t.date).help("Change the date and time of this tasting")
                         .labelsHidden().disabled(!j.edit)
                     Spacer()
-                    ForEach(1...5, id: \.self) { n in
-                        Button {
-                            j.snapshot()
-                            t.stars = t.stars == n ? nil : n
-                        } label: {
-                            Image(systemName: n <= (t.stars ?? 0) ? "star.fill" : "star")
-                                .foregroundStyle(.orange)
-                        }.help(t.stars == n ? "Clear rating" : "Rate this tasting \(n) out of 5").buttonStyle(
-                            .plain
-                        ).disabled(!j.edit).accessibilityLabel(
-                            "\(n) stars")
-                    }
                     if j.edit {
                         Button("Remove tasting", systemImage: "minus.circle") {
                             let id = t.id
@@ -120,7 +94,7 @@ struct Editor: View {
             j.snapshot()
             j.edit = true
             b.tastings.append(Tasting())
-        }.help("Record another tasting and optional rating")
+        }.help("Record another dated tasting")
     }
     func heading(_ text: String) -> some View {
         HStack(spacing: 12) {
@@ -152,7 +126,7 @@ struct Editor: View {
     @ViewBuilder var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("BATCH  \(b.number)  ·  " + (b.complete ? "COOKED" : "IN PROGRESS"))
+                Text("BATCH  \(b.number)")
                     .font(.caption.bold()).tracking(1.5).foregroundStyle(colors.paprika)
                 if j.edit {
                     TextField("Recipe name", text: $j.recipe.name).textFieldStyle(.plain).focused($naming)

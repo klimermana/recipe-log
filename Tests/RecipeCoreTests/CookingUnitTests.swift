@@ -27,7 +27,7 @@ import Testing
     let backup = try JSONEncoder().encode(Backup([recipe]))
     let restored = try #require(Backup.read(backup).recipes.first)
     #expect(restored == recipe)
-    #expect(CookingUnits.selection(restored.source.ingredients[0].unit, forYield: false) == "handful")
-    #expect(CookingUnits.selection(restored.source.yieldUnit, forYield: true) == "small crocks")
-    #expect(restored.source.scaled(2).ingredients[0].label() == "1 handful Chiles")
+    #expect(CookingUnits.selection(restored.latest.ingredients[0].unit, forYield: false) == "handful")
+    #expect(CookingUnits.selection(restored.latest.yieldUnit, forYield: true) == "small crocks")
+    #expect(restored.latest.scaled(2).ingredients[0].label() == "1 handful Chiles")
 }

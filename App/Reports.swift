@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 #if SWIFT_PACKAGE
@@ -120,37 +119,20 @@ struct ChangeList: View {
     }
 }
 
-struct ProgressViewSheet: View {
+struct HistorySheet: View {
     let j: Journal
     var body: some View {
-        let completed = j.recipe.batches.filter(\.complete).sorted { $0.date < $1.date }
-        let rated = completed.filter { $0.rating != nil }
-        Report("Progress · " + j.recipe.name) {
-            HStack {
-                Text("\(completed.count) completed").bold()
-                if let best = rated.max(by: { ($0.rating ?? 0) < ($1.rating ?? 0) }) {
-                    Text("Best #\(best.number) · \(best.rating ?? 0) ★")
-                }
-                if j.recipe.preferred != nil { Text("Preferred #\(j.recipe.source.number)") }
-            }
-            if rated.isEmpty {
-                Text("Rate a completed batch to start your chart.").foregroundStyle(.secondary)
-            } else {
-                Chart(rated) { b in
-                    LineMark(x: .value("Prepared", b.date), y: .value("Rating", b.rating ?? 0)).symbol(
-                        .circle)
-                }.chartYScale(domain: 1...5).chartYAxis { AxisMarks(values: [1, 2, 3, 4, 5]) }.frame(
-                    height: 135)
-            }
+        Report("History · " + j.recipe.name) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(completed.enumerated()), id: \.element.id) { index, b in
+                    ForEach(j.recipe.batches.reversed()) { b in
                         Text(b.label).font(.headline)
-                        if index > 0 { ChangeList(diff: Comparison(completed[index - 1], b)) }
-                        ForEach(b.tastings.sorted { $0.date < $1.date }) { t in
-                            Text(
-                                t.date.formatted() + "   " + String(repeating: "★", count: t.stars ?? 0)
-                                    + "  " + t.notes)
+                        if let base = j.recipe.base(of: b) {
+                            Text("Changes from #\(base.number)").font(.caption).foregroundStyle(.secondary)
+                            ChangeList(diff: Comparison(base, b))
+                        }
+                        ForEach(b.tastings.filter { !$0.notes.isEmpty }.sorted { $0.date < $1.date }) { t in
+                            Text(t.date.formatted(date: .abbreviated, time: .omitted) + "   " + t.notes)
                         }
                         Divider()
                     }

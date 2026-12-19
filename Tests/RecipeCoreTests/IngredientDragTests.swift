@@ -7,7 +7,7 @@ import Testing
 private func frame(_ y: CGFloat) -> CGRect { CGRect(x: 0, y: y, width: 600, height: 40) }
 
 @Test func dragAcrossGroupsByPointerPosition() throws {
-    var batch = chili().source
+    var batch = chili().latest
     let base = batch.layout.addGroup("Base", including: [1, 2])
     let finish = batch.layout.addGroup("Finish", including: [3])
     let empty = batch.layout.addGroup("Garnish")
@@ -47,7 +47,7 @@ private func frame(_ y: CGFloat) -> CGRect { CGRect(x: 0, y: y, width: 600, heig
 }
 
 @Test func dragWholeGroupToEnd() throws {
-    var batch = chili().source
+    var batch = chili().latest
     let a = batch.layout.addGroup("Base", including: [1, 2])
     let b = batch.layout.addGroup("Finish", including: [3])
     let drag = ListDrag(source: .group(a), location: CGPoint(x: 24, y: 130))

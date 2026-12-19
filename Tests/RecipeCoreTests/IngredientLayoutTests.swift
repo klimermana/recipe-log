@@ -11,20 +11,20 @@ import Testing
     let legacy = try JSONEncoder().encode(Backup([recipe]))
     #expect(!String(decoding: legacy, as: UTF8.self).contains("ingredientHeaders"))
     var decoded = try Backup.read(legacy).recipes[0]
-    let original = decoded.source.layout.sections
+    let original = decoded.latest.layout.sections
     #expect(original.map(\.title) == ["", "Base", "", "Base"])
-    #expect(original.flatMap(\.rows) == recipe.source.ingredients)
+    #expect(original.flatMap(\.rows) == recipe.latest.ingredients)
     let id = decoded.batches[0].layout.addGroup("Finish")
     let data = try JSONEncoder().encode(Backup([decoded]))
     let restored = try Backup.read(data).recipes[0]
     #expect(restored == decoded)
-    #expect(restored.source.layout.sections.last?.id == id)
-    #expect(restored.source.layout.sections.last?.rows.isEmpty == true)
-    #expect(restored.source.scaled(2).layout.sections.map(\.title) == ["", "Base", "", "Base", "Finish"])
+    #expect(restored.latest.layout.sections.last?.id == id)
+    #expect(restored.latest.layout.sections.last?.rows.isEmpty == true)
+    #expect(restored.latest.scaled(2).layout.sections.map(\.title) == ["", "Base", "", "Base", "Finish"])
 }
 
 @Test func moveSelectedRowsAcrossGroupsWithoutBreakingMethodLinks() {
-    var b = chili().source
+    var b = chili().latest
     let heat = b.layout.addGroup("Heat", including: [1, 3])
     let finish = b.layout.addGroup("Finish")
     b.layout.move([1, 2], to: finish)
@@ -44,7 +44,7 @@ import Testing
 }
 
 @Test func moveWithinListAndRemovePreserveOtherRows() {
-    var b = chili().source
+    var b = chili().latest
     b.layout.move([1], to: 0, before: 3)
     #expect(b.ingredients.map(\.id) == [2, 1, 3])
     b.layout.move([2, 1], to: 0)
@@ -87,5 +87,5 @@ import Testing
     undo.redo()
     #expect(journal.batch.layout.sections.last?.rows.map(\.id) == [2, 3])
     #expect(journal.flush())
-    #expect(try journal.current?.load().source.layout.sections.count == 2)
+    #expect(try journal.current?.load().latest.layout.sections.count == 2)
 }

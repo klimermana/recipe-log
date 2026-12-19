@@ -58,7 +58,7 @@ import Testing
 }
 
 @Test func fractionalLinksDisplayAndScale() throws {
-    var b = chili().source
+    var b = chili().latest
     b.steps = [Step("Heat [1:1/2]."), Step("Add [1:¼].")]
     let portion = try #require(Portion("[1:1/2]"))
     #expect(portion.label(for: b.ingredients[0]) == "½ · 75 ml peanut oil")
