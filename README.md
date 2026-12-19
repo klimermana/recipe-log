@@ -36,6 +36,8 @@ Use **Add Group** above the ingredient list for sections such as “Levain” an
 
 Click the circles or ⌘-click to toggle individual rows. ⇧-click selects a range. Drag the three-line grip beside a selected ingredient to move all selected rows, or choose **Move to → New Group** or an existing group. The line shows where the rows will land. Drop on a header to move rows to the start of that group, on the upper or lower half of a row to insert before or after it, or on Add Ingredient to append. Dragging a group header moves the entire group. Hover over toolbar icons for help. Reordering keeps linked instructions intact. ⌘Z undoes a move.
 
+Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, **Show steps** narrows the method to one group.
+
 ## Keyboard shortcuts
 
 In ingredient and method `@` suggestions, press ↓ to highlight the first result or ↑ to start at the last. Use either arrow to move, Return to accept, or Escape to dismiss without changing the text. Tab keeps moving between fields.

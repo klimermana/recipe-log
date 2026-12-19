@@ -89,3 +89,18 @@ import Testing
     #expect(journal.flush())
     #expect(try journal.current?.load().latest.layout.sections.count == 2)
 }
+
+@Test func stepsAreTaggedWithTheGroupsTheyUse() {
+    var b = chili().latest
+    var layout = b.layout
+    let oil = layout.addGroup("Oil", including: [1])
+    layout.addGroup("Aromatics", including: [2])
+    layout.addGroup("Unused")
+    b.layout = layout
+    #expect(b.groups(of: b.steps[0]) == ["Oil", "Aromatics"])
+    #expect(b.groups(of: b.steps[1]) == ["Oil"])
+    #expect(b.groups(of: Step("Stir well.")) == [])
+    #expect(b.stepGroups == ["Oil", "Aromatics"])
+    b.layout.moveGroup(oil, before: nil)
+    #expect(b.stepGroups == ["Aromatics", "Oil"])
+}

@@ -14,6 +14,7 @@ struct Editor: View {
     }
     @State private var page = Page.ingredients
     @State private var width: CGFloat = 0
+    @State private var stepFilter: String?
     private var cooking: Bool { !j.edit && page != .notes }
     @FocusState private var naming: Bool
     @Environment(\.colorScheme) private var scheme
@@ -242,39 +243,34 @@ struct Editor: View {
         b.steps.swapAt(index, index + delta)
     }
     @ViewBuilder var method: some View {
+        let groups = b.stepGroups
+        let filter = j.edit ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
         if j.edit {
             Text("Type @ to insert an ingredient. Click a green amount to change its share.").foregroundStyle(
                 .secondary)
+        } else if groups.count > 1 {
+            Picker("Show steps", selection: $stepFilter) {
+                Text("All steps").tag(String?.none)
+                ForEach(groups, id: \.self) { Text($0).tag(String?.some($0)) }
+            }.help("Show only the steps that use one ingredient group").fixedSize()
         }
-        ForEach(b.steps) { step in
+        ForEach(b.steps.filter { filter == nil || b.groups(of: $0).contains(filter!) }) { step in
             HStack(alignment: .top) {
                 Text("\((b.steps.firstIndex(where:{$0.id==step.id}) ?? 0)+1)").bold().frame(
                     width: 25, height: 25
                 ).foregroundStyle(colors.paper).background(colors.herb, in: Circle())
-                if j.edit {
-                    StepEditor(
-                        step: Binding(
-                            get: { step },
-                            set: { updated in
-                                if let index = b.steps.firstIndex(where: { $0.id == updated.id }) {
-                                    b.steps[index] = updated
-                                }
-                            }), batch: b)
-                    Menu("Step options", systemImage: "ellipsis") {
-                        Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")
-                        Button("Move Down") { moveStep(step.id, 1) }.help("Move this step later")
-                        Button("Remove Step", role: .destructive) {
-                            let id = step.id
-                            j.snapshot()
-                            b.steps.removeAll { $0.id == id }
-                        }.help("Delete this instruction")
-                    }.help("Reorder or remove this step").labelStyle(.iconOnly).menuStyle(.borderlessButton)
-                        .fixedSize()
-                } else {
-                    TimedInstruction(
-                        batchID: b.id, stepID: step.id, text: b.render(step.text), recipe: j.recipe.name,
-                        batch: b.number,
-                        step: (b.steps.firstIndex { $0.id == step.id } ?? 0) + 1)
+                VStack(alignment: .leading, spacing: 4) {
+                    let tags = b.groups(of: step)
+                    if !tags.isEmpty {
+                        HStack(spacing: 4) {
+                            ForEach(tags, id: \.self) { tag in
+                                Text(tag).font(.caption.weight(.medium)).foregroundStyle(colors.herb)
+                                    .padding(.horizontal, 6).padding(.vertical, 1)
+                                    .background(colors.herb.opacity(0.12), in: Capsule())
+                            }
+                        }.help("Ingredient groups used in this step")
+                    }
+                    stepBody(step)
                 }
             }
         }
@@ -285,6 +281,35 @@ struct Editor: View {
             }.help("Add another cooking instruction")
             ForEach(Array(b.warnings.enumerated()), id: \.offset) { _, line in
                 Text(line).foregroundStyle(.orange)
+            }
+        }
+    }
+    @ViewBuilder func stepBody(_ step: Step) -> some View {
+        HStack(alignment: .top) {
+            if j.edit {
+                StepEditor(
+                    step: Binding(
+                        get: { step },
+                        set: { updated in
+                            if let index = b.steps.firstIndex(where: { $0.id == updated.id }) {
+                                b.steps[index] = updated
+                            }
+                        }), batch: b)
+                Menu("Step options", systemImage: "ellipsis") {
+                    Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")
+                    Button("Move Down") { moveStep(step.id, 1) }.help("Move this step later")
+                    Button("Remove Step", role: .destructive) {
+                        let id = step.id
+                        j.snapshot()
+                        b.steps.removeAll { $0.id == id }
+                    }.help("Delete this instruction")
+                }.help("Reorder or remove this step").labelStyle(.iconOnly).menuStyle(.borderlessButton)
+                    .fixedSize()
+            } else {
+                TimedInstruction(
+                    batchID: b.id, stepID: step.id, text: b.render(step.text), recipe: j.recipe.name,
+                    batch: b.number,
+                    step: (b.steps.firstIndex { $0.id == step.id } ?? 0) + 1)
             }
         }
     }

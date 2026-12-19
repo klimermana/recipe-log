@@ -29,6 +29,19 @@ extension Batch {
         return true
     }
 
+    /// Titled ingredient groups a step references, in ingredient order. Derived from links, so
+    /// steps stay in one interleaved list without separate method sections.
+    public func groups(of step: Step) -> [String] {
+        let ids = Set(
+            step.text.matches(of: /\[[0-9]+(?::[^\]]+)?\]/).compactMap { Portion(String($0.0))?.id })
+        return layout.sections.filter { !$0.title.isEmpty && $0.rows.contains { ids.contains($0.id) } }
+            .map(\.title)
+    }
+    public var stepGroups: [String] {
+        let used = Set(steps.flatMap(groups(of:)))
+        return layout.sections.map(\.title).filter(used.contains)
+    }
+
     public var layout: IngredientLayout {
         get { IngredientLayout(ingredients, headers: ingredientHeaders) }
         set {
