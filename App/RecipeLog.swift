@@ -1,0 +1,306 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+#if SWIFT_PACKAGE
+    import RecipeCore
+#endif
+
+enum Panel: String, Identifiable {
+    case compare, scale, progress
+    var id: String { rawValue }
+}
+@Observable @MainActor final class Journal {
+    var records = [Record]()
+    var recipe = Recipe() { didSet { if active && !loading { schedule() } } }
+    var selected: UUID?
+    var active = false
+    var panel: Panel?
+    var importedMethodID: UUID?
+    var error: String?
+    var confirmDelete = false
+    var search = ""
+    var filter = "All"
+    var edit = true
+    var library: Library?
+    weak var undo: UndoManager?
+    private var loading = false
+    private var pending: Task<Void, Never>?
+    private var dirty = false
+    private(set) var recent = [String]()
+    var batch: Batch {
+        get { recipe.batches.first { $0.id == selected } ?? recipe.source }
+        set {
+            if let i = recipe.batches.firstIndex(where: { $0.id == newValue.id }) {
+                recipe.batches[i] = newValue
+            }
+        }
+    }
+    func updateIngredient(
+        _ id: Int, in batchID: UUID, field: WritableKeyPath<Ingredient, String>, value: String
+    ) {
+        guard active, selected == batchID,
+            let batchIndex = recipe.batches.firstIndex(where: { $0.id == batchID }),
+            let index = recipe.batches[batchIndex].ingredients.firstIndex(where: { $0.id == id }),
+            recipe.batches[batchIndex].ingredients[index][keyPath: field] != value
+        else { return }
+        recipe.batches[batchIndex].ingredients[index][keyPath: field] = value
+    }
+    var current: Record? { records.first { $0.key == recipe.id } }
+    init(store: Library? = nil) {
+        do {
+            library = try store ?? Library()
+            try reload()
+            if let first = records.first(where: { !$0.archived }) { open(first) }
+        } catch { self.error = error.localizedDescription }
+    }
+    func reload() throws {
+        guard let library else { return }
+        records = try library.records()
+        var usage = [String: Int]()
+        for record in records { for name in record.names { usage[name, default: 0] += 1 } }
+        recent = usage.keys.sorted { usage[$0] == usage[$1] ? $0 < $1 : usage[$0]! > usage[$1]! }.prefix(100)
+            .map { $0 }
+    }
+    // Autosave can run mid-word. Only commit a name to suggestions after editing.
+    func rememberIngredient(_ value: String) {
+        let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        recent = [name] + recent.filter { $0.caseInsensitiveCompare(name) != .orderedSame }.prefix(149)
+    }
+    func schedule() {
+        dirty = true
+        pending?.cancel()
+        pending = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(450))
+                self?.flush()
+            } catch {}
+        }
+    }
+    @discardableResult func flush() -> Bool {
+        guard active, dirty else { return true }
+        pending?.cancel()
+        do {
+            guard let library else { return false }
+            let record = current
+            try library.save(recipe, existing: record)
+            if record == nil {
+                try reload()
+            } else if let record {
+                if records.first?.key != record.key { records.sort { $0.last > $1.last } }
+            }
+            dirty = false
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+    func open(_ record: Record?) {
+        guard flush() else { return }
+        do {
+            let next = try record?.load() ?? Recipe()
+            loading = true
+            recipe = next
+            selected = next.source.id
+            active = true
+            loading = false
+            edit = !batch.complete
+            undo?.removeAllActions(withTarget: self)
+            if record == nil {
+                search = ""
+                filter = "All"
+                dirty = true
+                flush()
+            }
+            recent = Array((record?.names ?? []) + recent).prefix(150).map { $0 }
+        } catch { self.error = error.localizedDescription }
+    }
+    func snapshot() {
+        let before = recipe
+        let selection = selected
+        undo?.registerUndo(withTarget: self) { j in
+            j.snapshot()
+            j.recipe = before
+            j.selected = selection
+        }
+    }
+    func duplicate(_ source: Batch? = nil, factor: Double = 1) {
+        snapshot()
+        recipe.duplicate(source, factor: factor)
+        selected = recipe.batches.last?.id
+        edit = true
+        panel = nil
+        flush()
+    }
+    func deleteBatch(_ id: UUID) {
+        guard active, recipe.batches.contains(where: { $0.id == id }) else { return }
+        snapshot()
+        recipe.deleteBatch(id)
+        if selected == id {
+            selected = recipe.source.id
+            edit = !batch.complete
+        }
+        flush()
+    }
+    func delete() {
+        guard let current else { return }
+        do {
+            try library?.remove(current)
+            active = false
+            dirty = false
+            undo?.removeAllActions(withTarget: self)
+            try reload()
+        } catch { self.error = error.localizedDescription }
+    }
+    func exportFile() {
+        guard flush() else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "Recipe Log.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try JSONEncoder().encode(Backup(records.map { try $0.load() }))
+            try data.write(to: url, options: .atomic)
+        } catch { self.error = error.localizedDescription }
+    }
+    func importMethod(_ patch: MethodImport) throws {
+        guard flush() else { return }
+        guard let record = records.first(where: { $0.key == patch.recipeID }) else {
+            throw MethodImport.Failure.missing
+        }
+        var updated = try record.load()
+        try patch.apply(to: &updated)
+        if !active || recipe.id != updated.id { open(record) }
+        guard active, recipe.id == updated.id else { throw MethodImport.Failure.missing }
+        snapshot()
+        recipe = updated
+        selected = patch.batchID
+        edit = false
+        if flush() { importedMethodID = patch.batchID }
+    }
+
+    func chooseMethod() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.message = "Choose a .method.json file to fill an empty batch method."
+        panel.prompt = "Import Method"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let patch = try JSONDecoder().decode(MethodImport.self, from: Data(contentsOf: url))
+            try importMethod(patch)
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func restoreFile() {
+        guard flush() else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try Data(contentsOf: url)
+            let backup = try Backup.read(data)
+            let alert = NSAlert()
+            alert.messageText = "Replace this library with \(backup.recipes.count) recipes?"
+            alert.informativeText =
+                "This replaces all current recipes and cannot be undone. Export a backup first."
+            alert.addButton(withTitle: "Cancel").toolTip = "Keep the current library"
+            alert.addButton(withTitle: "Replace").toolTip = "Replace all current recipes with the backup"
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+            try library?.restore(data)
+            active = false
+            undo?.removeAllActions(withTarget: self)
+            try reload()
+            search = ""
+            filter = "All"
+            if let r = records.first { open(r) }
+        } catch { self.error = error.localizedDescription }
+    }
+    func printRecipe() {
+        let alert = NSAlert()
+        alert.messageText = "Include cooking and tasting notes?"
+        alert.addButton(withTitle: "Include Notes").toolTip = "Print the recipe and your notes"
+        alert.addButton(withTitle: "Recipe Only").toolTip = "Print ingredients and instructions without notes"
+        alert.addButton(withTitle: "Cancel").toolTip = "Return without printing"
+        let choice = alert.runModal()
+        guard choice == .alertFirstButtonReturn || choice == .alertSecondButtonReturn else { return }
+        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        info.horizontalPagination = .fit
+        info.verticalPagination = .automatic
+        info.isVerticallyCentered = false
+        let view = NSTextView(
+            frame: NSRect(
+                x: 0, y: 0, width: info.paperSize.width - info.leftMargin - info.rightMargin, height: 1))
+        view.isVerticallyResizable = true
+        view.string = recipe.name + "\n" + batch.document(notes: choice == .alertFirstButtonReturn)
+        view.font = NSFont.systemFont(ofSize: 13)
+        view.textColor = .black
+        view.drawsBackground = false
+        view.sizeToFit()
+        NSPrintOperation(view: view, printInfo: info).run()
+    }
+}
+
+@main struct RecipeLogApp: App {
+    @State private var journal = Journal()
+    @State private var timers = TimerBoard()
+    @Environment(\.scenePhase) private var phase
+    var body: some Scene {
+        Window("Recipe Log", id: "library") {
+            LibraryView(j: journal)
+                .environment(timers)
+                .onAppear { timers.refresh() }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+                ) { _ in timers.refresh() }
+                .frame(minWidth: 900, minHeight: 580)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification))
+            { _ in journal.flush() }
+                .onDisappear { journal.flush() }
+        }
+        .defaultSize(width: 1250, height: 810)
+        .onChange(of: phase) { _, new in if new != .active { journal.flush() } }
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("New Recipe") { journal.open(nil) }.help("Start a new recipe").keyboardShortcut("n")
+                    .disabled(
+                        journal.library == nil)
+                Button("New Batch") { journal.duplicate() }.help("Start a new draft from the preferred batch")
+                    .keyboardShortcut(
+                        "n", modifiers: [.command, .shift]
+                    ).disabled(!journal.active)
+                Button("Duplicate Selected Batch") { journal.duplicate(journal.batch) }.help(
+                    "Copy the selected batch into a new draft"
+                ).keyboardShortcut("d")
+                    .disabled(!journal.active)
+                Divider()
+                Button("Import Method…") { journal.chooseMethod() }
+                    .help("Fill a blank method from a batch-specific JSON file")
+                    .disabled(journal.library == nil)
+                Button("Export Library…") { journal.exportFile() }.help(
+                    "Save all recipes and batches as a JSON backup"
+                ).disabled(journal.library == nil)
+                Button("Restore Library…") { journal.restoreFile() }.help(
+                    "Replace the library from a JSON backup"
+                ).disabled(journal.library == nil)
+            }
+            CommandGroup(replacing: .printItem) {
+                Button("Print Recipe…") { journal.printRecipe() }.help(
+                    "Print the selected batch with or without notes"
+                ).keyboardShortcut("p").disabled(
+                    !journal.active)
+            }
+            CommandMenu("Batch") {
+                Button("Compare…") { journal.panel = .compare }.help("Compare any two batches")
+                    .keyboardShortcut(
+                        "c", modifiers: [.command, .shift]
+                    ).disabled(!journal.active || journal.recipe.batches.count < 2)
+                Button("Scale…") { journal.panel = .scale }.help("Preview scaled quantities").disabled(
+                    !journal.active)
+                Button("Progress…") { journal.panel = .progress }.help("See ratings and changes over time")
+                    .disabled(!journal.active)
+            }
+        }
+    }
+}

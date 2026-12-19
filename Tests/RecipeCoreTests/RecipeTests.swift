@@ -1,0 +1,125 @@
+import Foundation
+import RecipeCore
+import Testing
+
+func chili() -> Recipe {
+    var r = Recipe("Chili Crisp")
+    var b = r.source
+    b.ingredients = [
+        Ingredient(1, "peanut oil", "150", "ml"), Ingredient(2, "shallots", "35", "g"),
+        Ingredient(3, "salt", "to taste"),
+    ]
+    b.yieldAmount = "2"
+    b.yieldUnit = "jars"
+    b.steps = [Step("Heat [1:⅔] to 140°C. Add [2]."), Step("Reserve [1:⅓]. Add [3].")]
+    b.notes = "Garlic browned quickly."
+    b.next = "Lower temperature."
+    b.tastings[0].stars = 3
+    b.tastings[0].notes = "Too bitter"
+    r.batches = [b]
+    r.nextKey = 4
+    r.complete(b.id)
+    return r
+}
+@Test func amounts() {
+    for (s, n) in [("½", 0.5), ("1 1/4", 1.25), ("1½", 1.5), ("0.125", 0.125), ("1/3", 1 / 3)] {
+        #expect(Amount.parse(s) == n)
+        #expect(Amount.parse(Amount.show(n)) == n)
+    }
+    for s in ["to taste", "pinch", "1/0", "NaN", "-1", "∞", ""] { #expect(Amount.parse(s) == nil) }
+}
+@Test func scaleAndRender() {
+    let b = chili().source
+    #expect(b.factor(for: "3") == 1.5)
+    #expect(b.factor(for: "0") == nil)
+    var scaled = b.scaled(2)
+    scaled.ingredients.reverse()
+    #expect(scaled.render(scaled.steps[0].text) == "Heat 200 ml peanut oil to 140°C. Add 70 g shallots.")
+    #expect(scaled.render(scaled.steps[1].text) == "Reserve 100 ml peanut oil. Add to taste salt.")
+    #expect(b.ingredients[0].amount == "150")
+    #expect(Comparison(b, scaled).factor == 2)
+    #expect(scaled.warnings.isEmpty)
+    scaled.steps.append(Step("Add [1] and shallots"))
+    #expect(scaled.warnings.count == 2)
+    scaled.ingredients.removeLast()
+    #expect(scaled.render("[1]").contains("Missing"))
+}
+@Test func preferredBranch() {
+    var r = chili()
+    let original = r.source
+    r.duplicate()
+    #expect(r.batches[1].parent == original.id)
+    #expect(r.batches[1].notes.isEmpty && r.batches[1].rating == nil)
+    r.batches[1].ingredients[0].amount = "120"
+    r.complete(r.batches[1].id)
+    r.duplicate()
+    #expect(r.batches[2].ingredients == original.ingredients)
+    r.preferred = r.batches[1].id
+    r.duplicate()
+    #expect(r.batches[3].ingredients[0].amount == "120")
+    r.duplicate(original)
+    #expect(r.batches[4].ingredients == original.ingredients)
+    let diff = Comparison(original, r.source)
+    #expect(diff.factor == nil && diff.changes.count == 1)
+}
+@Test func aliasAndCustom() {
+    #expect(Catalog.shared.matches("green onion").contains("Scallions"))
+    #expect(Catalog.shared.matches("jalapeno").contains("Jalapeño"))
+    #expect(Catalog.shared.matches("pep", recent: ["Pepper blend"]).first == "Pepper blend")
+}
+@Test func latestRating() {
+    var b = chili().source
+    var t = Tasting()
+    t.date = b.tastings[0].date.addingTimeInterval(100)
+    t.stars = 5
+    b.tastings.insert(t, at: 0)
+    b.tastings.append(Tasting())
+    #expect(b.rating == 5)
+}
+@Test @MainActor func persistenceAndRestore() throws {
+    let library = try Library(memory: true)
+    var r = chili()
+    try library.save(r, existing: nil)
+    let first = try #require(library.records().first)
+    #expect(try first.load() == r)
+    r.duplicate(factor: 2)
+    try library.save(r, existing: first)
+    let data = try JSONEncoder().encode(Backup([r]))
+    try library.remove(first)
+    #expect(try library.records().isEmpty)
+    try library.restore(data)
+    #expect(try library.records().first?.load() == r)
+    var corrupt = r
+    corrupt.batches = []
+    for invalid in [
+        Data(), try JSONEncoder().encode(Backup([corrupt])), try JSONEncoder().encode(Backup([r, r])),
+    ] {
+        #expect(throws: (any Error).self) { try library.restore(invalid) }
+        #expect(try library.records().first?.load() == r)
+    }
+}
+
+@Test @MainActor func reopenDraft() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("Test.store")
+    var recipe = chili()
+    recipe.duplicate(factor: 1.5)
+    recipe.batches[1].notes = "Finish tomorrow"
+    do {
+        let library = try Library(url: url)
+        try library.save(recipe, existing: nil)
+    }
+    let reopened = try Library(url: url)
+    let record = try #require(reopened.records().first)
+    #expect(record.draft)
+    #expect(try record.load() == recipe)
+    #expect(record.names.contains("shallots"))
+}
+
+@Test func unlinkedIngredientShowsQuantity() {
+    let b = chili().source
+    #expect(b.render("Fry shallots.").contains("35 g shallots"))
+    #expect(b.scaled(2).render("Fry shallots.").contains("70 g shallots"))
+}

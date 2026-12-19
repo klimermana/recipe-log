@@ -1,0 +1,210 @@
+import SwiftUI
+
+#if SWIFT_PACKAGE
+    import RecipeCore
+#endif
+
+@Observable @MainActor final class TimerBoard {
+    private(set) var timers = [CookingTimer]()
+    var isPresented = false
+    var focusID: UUID?
+    private var alarm: Task<Void, Never>?
+    private let key = "recipeLog.activeCookingTimers"
+    private let defaults: UserDefaults
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let data = defaults.data(forKey: key),
+            let saved = try? JSONDecoder().decode([CookingTimer].self, from: data)
+        {
+            timers = saved
+        }
+    }
+    func start(_ timer: CookingTimer) {
+        let existing = timers.first { old in
+            if let source = old.source { return source == timer.source }
+            // Timers saved before source IDs were introduced.
+            return old.recipe == timer.recipe && old.batch == timer.batch && old.step == timer.step
+                && old.instruction == timer.instruction && old.duration == timer.duration
+        }
+        if existing == nil { timers.append(timer) }
+        focusID = existing?.id ?? timer.id
+        isPresented = true
+        refresh()
+    }
+    func pause(_ id: UUID) {
+        guard let index = timers.firstIndex(where: { $0.id == id }) else { return }
+        timers[index].togglePause(at: .now)
+        refresh()
+    }
+    func extend(_ id: UUID) {
+        guard let index = timers.firstIndex(where: { $0.id == id }) else { return }
+        timers[index].extend(at: .now)
+        refresh()
+    }
+    func remove(_ id: UUID) {
+        timers.removeAll { $0.id == id }
+        refresh()
+    }
+    func refresh() {
+        alarm?.cancel()
+        alarm = nil
+        var notify = false
+        let now = Date.now
+        for i in timers.indices {
+            if let next = timers[i].nextAlert, next <= now, timers[i].advance(at: now) { notify = true }
+        }
+        if notify {
+            focusID = nil
+            NSSound.beep()
+            if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+        }
+        if timers.isEmpty {
+            isPresented = false
+            defaults.removeObject(forKey: key)
+            return
+        }
+        if let data = try? JSONEncoder().encode(timers) { defaults.set(data, forKey: key) }
+        guard let deadline = timers.compactMap(\.nextAlert).min() else { return }
+        alarm = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow)))
+                self?.refresh()
+            } catch {}
+        }
+    }
+}
+
+struct TimedInstruction: View {
+    @Environment(TimerBoard.self) var board
+    let batchID: UUID
+    let stepID: UUID
+    let text: String
+    let recipe: String
+    let batch: Int
+    let step: Int
+    var body: some View {
+        let times = CookingTime.find(in: text)
+        Text(linked(times)).help(
+            times.map {
+                "Click " + $0.label + " to start or view "
+                    + Duration.seconds($0.seconds).formatted(
+                        .units(allowed: [.hours, .minutes, .seconds], width: .wide))
+            }.joined(separator: " • ")
+        ).font(.title3).lineSpacing(4)
+            .environment(
+                \.openURL,
+                OpenURLAction { url in
+                    guard url.scheme == "recipe-timer", let index = Int(url.lastPathComponent),
+                        times.indices.contains(index)
+                    else { return .discarded }
+                    board.start(
+                        CookingTimer(
+                            recipe: recipe, batch: batch, step: step, instruction: text, time: times[index],
+                            source: .init(batchID: batchID, stepID: stepID, index: index)))
+                    return .handled
+                })
+    }
+    func linked(_ times: [CookingTime]) -> AttributedString {
+        let input = text as NSString
+        var result = AttributedString()
+        var start = 0
+        for (i, time) in times.enumerated() {
+            result += AttributedString(
+                input.substring(with: NSRange(location: start, length: time.range.location - start)))
+            var link = AttributedString(time.label)
+            link.link = URL(string: "recipe-timer://start/\(i)")
+            link.underlineStyle = .single
+            link.inlinePresentationIntent = .stronglyEmphasized
+            result += link
+            start = NSMaxRange(time.range)
+        }
+        result += AttributedString(input.substring(from: start))
+        return result
+    }
+}
+
+struct TimerButton: View {
+    @Environment(TimerBoard.self) var board
+    var body: some View {
+        @Bindable var board = board
+        let done = board.timers.filter(\.finished).count
+        Button {
+            board.focusID = nil
+            board.isPresented.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: done > 0 ? "bell.fill" : "timer")
+                if done > 0 {
+                    Text("\(done) done").foregroundStyle(.orange).bold()
+                } else if !board.timers.isEmpty {
+                    Text("\(board.timers.count)").monospacedDigit()
+                }
+            }
+        }
+        .accessibilityLabel("Cooking timers, \(board.timers.count) total, \(done) finished")
+        .help("Show cooking timers across all recipes")
+        .popover(isPresented: $board.isPresented) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Cooking timers").font(.headline)
+                if board.timers.isEmpty {
+                    Text("Click an underlined time in Read mode to start a timer.").foregroundStyle(
+                        .secondary)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 10) {
+                            ForEach(board.timers.sorted { priority($0) > priority($1) }) { timer in
+                                Divider()
+                                timerRow(timer)
+                            }
+                        }
+                    }.frame(height: CGFloat(min(3, board.timers.count) * 116))
+                }
+            }.padding().frame(width: 380)
+        }
+    }
+    func priority(_ timer: CookingTimer) -> Int {
+        timer.id == board.focusID ? 2 : (timer.finished ? 1 : 0)
+    }
+    func timerRow(_ timer: CookingTimer) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(timer.recipe).bold().lineLimit(1)
+                Spacer()
+                Text("Batch \(timer.batch) · Step \(timer.step) · \(timer.duration)").font(.caption)
+                    .fixedSize()
+            }
+            Text(timer.instruction).lineLimit(2).help(timer.instruction)
+            HStack {
+                if timer.finished {
+                    Text("Done").foregroundStyle(.orange).bold()
+                } else if timer.paused != nil {
+                    countdown(timer, date: .now)
+                    Text("Paused").font(.caption)
+                } else {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        countdown(timer, date: context.date)
+                    }
+                }
+                Spacer()
+                Button("+1 min") { board.extend(timer.id) }.help("Add one minute to this timer")
+                if !timer.finished {
+                    Button(
+                        timer.paused == nil ? "Pause" : "Resume",
+                        systemImage: timer.paused == nil ? "pause.fill" : "play.fill"
+                    ) { board.pause(timer.id) }
+                    .labelStyle(.iconOnly).help(
+                        timer.paused == nil ? "Pause this timer" : "Resume this timer")
+                }
+                Button(timer.finished ? "Dismiss" : "Cancel", systemImage: "xmark") {
+                    board.remove(timer.id)
+                }.labelStyle(.iconOnly).help(
+                    timer.finished ? "Dismiss this finished timer" : "Cancel this timer")
+            }
+        }
+    }
+    func countdown(_ timer: CookingTimer, date: Date) -> some View {
+        let n = timer.remaining(at: date)
+        return Text(String(format: "%02d:%02d:%02d", n / 3600, (n / 60) % 60, n % 60))
+            .font(.title3.monospacedDigit().bold())
+    }
+}

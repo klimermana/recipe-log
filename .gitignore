@@ -1,0 +1,17 @@
+.build/
+DerivedData/
+xcuserdata/
+.DS_Store
+*.xcuserstate
+RecipeLog-source.zip
+
+# Personal batch imports
+*.method.json
+Recipe Log*.json
+*.store
+*.store-*
+
+# Local source snapshots and Python caches
+RecipeLog-source.bundle
+__pycache__/
+*.py[cod]
