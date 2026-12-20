@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-xcrun swift-format format --in-place --recursive App Sources Tests Package.swift
+xcrun swift-format format --in-place --recursive App CLI Sources Tests Package.swift

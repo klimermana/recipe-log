@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `recipe-cli` command for scripts and agents: list and show recipes as JSON, create a whole recipe
+  (ingredient groups, linked method, notes, tasting and component links) from a JSON spec, add a batch,
+  or fill a blank method. Writes go through the same validation as the app, and an open app reloads them.
+- The app reloads the library when `recipe-cli` changes it, and never overwrites a recipe that changed
+  outside the window: it reloads that recipe and says so instead.
 - macOS recipe journal: recipes with numbered batches, ingredient groups, linked method portions,
   cooking notes, "Try next time" and dated tastings.
 - Batch comparison, scaling by multiplier or target yield, and cooking timers from method durations.

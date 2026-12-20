@@ -7,7 +7,8 @@ let package = Package(
     products: [.library(name: "RecipeCore", targets: ["RecipeCore"])],
     targets: [
         .executableTarget(name: "RecipeLog", dependencies: ["RecipeCore"], path: "App"),
+        .executableTarget(name: "recipe-cli", dependencies: ["RecipeCore"], path: "CLI"),
         .target(name: "RecipeCore", resources: [.process("Resources")]),
-        .testTarget(name: "RecipeCoreTests", dependencies: ["RecipeCore", "RecipeLog"]),
+        .testTarget(name: "RecipeCoreTests", dependencies: ["RecipeCore", "RecipeLog", "recipe-cli"]),
     ]
 )

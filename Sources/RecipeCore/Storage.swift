@@ -37,7 +37,19 @@ public enum LibraryV1: VersionedSchema {
 public typealias Record = LibraryV1.Record
 @MainActor public final class Library {
     public let container: ModelContainer
-    private var context: ModelContext { container.mainContext }
+    /// Replaced by `refresh()`, because a context keeps serving the rows it already fetched.
+    private var context: ModelContext
+    /// Posted by other processes, such as `recipe-cli`, after they change the store.
+    public static let changed = Notification.Name("local.recipelog.journal.library-changed")
+    /// The recipe changed in the store since it was loaded here, for example by `recipe-cli`.
+    public struct Conflict: LocalizedError {
+        public let name: String
+        public var errorDescription: String? {
+            "“\(name)” changed in the library since it was read. Nothing was saved; read it again and retry."
+        }
+    }
+    /// Held around every check-and-write, so the app and `recipe-cli` never interleave a save.
+    private let lockURL: URL?
     /// Ingredient notes live in a JSON file beside the store, so the SwiftData schema is unchanged.
     private let notesURL: URL?
     private var memoryNotes = IngredientNotebook()
@@ -48,12 +60,26 @@ public typealias Record = LibraryV1.Record
             ?? ModelConfiguration(
                 "RecipeLog", schema: schema, isStoredInMemoryOnly: memory, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [config])
+        context = ModelContext(container)
         notesURL =
             config.isStoredInMemoryOnly
             ? nil
             : config.url.deletingLastPathComponent().appendingPathComponent(
                 config.url.lastPathComponent + "-ingredient-notes.json")
+        lockURL =
+            config.isStoredInMemoryOnly
+            ? nil
+            : config.url.deletingLastPathComponent().appendingPathComponent(
+                config.url.lastPathComponent + "-lock")
         context.autosaveEnabled = false
+    }
+    private func locked<T>(_ body: () throws -> T) throws -> T {
+        guard let lockURL else { return try body() }
+        let fd = open(lockURL.path, O_CREAT | O_RDWR, 0o644)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { throw CocoaError(.fileLocking) }
+        return try body()
     }
     public func ingredientNotes() throws -> IngredientNotebook {
         guard let notesURL else { return memoryNotes }
@@ -70,15 +96,34 @@ public typealias Record = LibraryV1.Record
     public func records() throws -> [Record] {
         try context.fetch(FetchDescriptor<Record>(sortBy: [SortDescriptor(\.last, order: .reverse)]))
     }
+    /// Drops cached rows so the next fetch reads what other processes saved.
+    public func refresh() {
+        context = ModelContext(container)
+        context.autosaveEnabled = false
+    }
+    /// Saves a recipe. An existing record is only overwritten if the store still holds the data it
+    /// was loaded with; otherwise this throws `Conflict` and changes nothing.
     public func save(_ recipe: Recipe, existing: Record?) throws {
-        let record = existing ?? Record()
-        try record.update(recipe)
-        if existing == nil { context.insert(record) }
-        try commit()
+        try locked {
+            if let existing {
+                // A record from a context that `refresh()` replaced would save nothing.
+                guard existing.modelContext === context else { throw Conflict(name: existing.name) }
+                let key = existing.key
+                let fresh = ModelContext(container)
+                let stored = try fresh.fetch(FetchDescriptor<Record>(predicate: #Predicate { $0.key == key }))
+                if stored.first?.data != existing.data { throw Conflict(name: existing.name) }
+            }
+            let record = existing ?? Record()
+            try record.update(recipe)
+            if existing == nil { context.insert(record) }
+            try commit()
+        }
     }
     public func remove(_ record: Record) throws {
-        context.delete(record)
-        try commit()
+        try locked {
+            context.delete(record)
+            try commit()
+        }
     }
     public func restore(_ data: Data) throws {
         let backup = try Backup.read(data)
@@ -88,9 +133,11 @@ public typealias Record = LibraryV1.Record
             return r
         }
         if let notes = backup.ingredients { try save(IngredientNotebook(notes)) }
-        for r in try records() { context.delete(r) }
-        for r in replacements { context.insert(r) }
-        try commit()
+        try locked {
+            for r in try records() { context.delete(r) }
+            for r in replacements { context.insert(r) }
+            try commit()
+        }
     }
     private func commit() throws {
         do { try context.save() } catch {

@@ -42,6 +42,7 @@ enum Panel: String, Identifiable {
     private var loading = false
     private var pending: Task<Void, Never>?
     private var dirty = false
+    private(set) var reloadPending = false
     private(set) var recent = [String]()
     var batch: Batch {
         get { recipe.batches.first { $0.id == selected } ?? recipe.latest }
@@ -124,10 +125,49 @@ enum Panel: String, Identifiable {
             }
             dirty = false
             return true
+        } catch let conflict as Library.Conflict {
+            dirty = false
+            libraryChanged()
+            self.error =
+                "“\(conflict.name)” was changed outside this window, for example by recipe-cli, and has been reloaded. Your last change was not saved; make it again."
+            return false
         } catch {
             self.error = error.localizedDescription
             return false
         }
+    }
+    /// Picks up recipes another process saved, keeping the open recipe's batch, tab and mode.
+    func libraryChanged() {
+        guard let library else { return }
+        // Reloading now would discard edits that could not be saved; try again on the next activation.
+        guard flush() else {
+            reloadPending = true
+            return
+        }
+        reloadPending = false
+        let id = recipe.id
+        let batchID = selected
+        let editing = edit
+        let tab = page
+        let before = current?.data
+        library.refresh()
+        do { try reload() } catch {
+            self.error = error.localizedDescription
+            return
+        }
+        guard active else { return }
+        guard let record = current else {
+            active = false
+            undo?.removeAllActions(withTarget: self)
+            if let first = records.first(where: { !$0.archived }) { open(first) }
+            return
+        }
+        guard record.data != before else { return }
+        open(record)
+        guard recipe.id == id else { return }
+        if let batchID, recipe.batches.contains(where: { $0.id == batchID }) { selected = batchID }
+        edit = editing
+        page = tab
     }
     func open(_ record: Record?) {
         guard flush() else { return }
@@ -341,8 +381,17 @@ enum Panel: String, Identifiable {
                 .onAppear { timers.refresh() }
                 .onReceive(
                     NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
-                ) { _ in timers.refresh() }
+                ) { _ in
+                    timers.refresh()
+                    if journal.reloadPending { journal.libraryChanged() }
+                }
                 .frame(minWidth: 900, minHeight: 580)
+                .onReceive(
+                    DistributedNotificationCenter.default().publisher(for: Library.changed).receive(
+                        on: RunLoop.main)
+                ) { _ in
+                    journal.libraryChanged()
+                }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification))
             { _ in journal.flush() }
                 .onDisappear { journal.flush() }

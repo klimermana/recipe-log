@@ -8,6 +8,36 @@ SwiftData stores a local versioned record per recipe with searchable summary fie
 
 Use File → Export Library to save a versioned JSON backup. Restore Library validates the backup and asks before replacing the entire library. Export the current library first. Keep exports and method files outside the project. The default export name is `Recipe Log.json`. Renamed backups may fall outside the ignore rules.
 
+## Scripts and agents: recipe-cli
+
+`recipe-cli` reads and changes the library from the command line. It saves through the same code as the app, so changes are validated and stored the same way, and an open Recipe Log window reloads them. Build it with `swift build -c release --product recipe-cli` and run `.build/release/recipe-cli`:
+
+```sh
+recipe-cli list                                  # recipes and batch numbers, as JSON
+recipe-cli show "Chicken stock" 1                # one batch, as JSON (omit the number for the recipe)
+recipe-cli create recipe.json --dry-run          # preview, then run again without --dry-run
+recipe-cli add-batch "Chicken stock" batch.json  # a new batch, carrying the last "Try next time"
+recipe-cli method "Chili Crisp" 2 steps.txt      # fill a blank method, one step per line
+```
+
+A file argument of `-` reads standard input, and `--store PATH` works on another store file. A recipe spec gives the name and one batch. Ingredient IDs are the recipe's permanent reference numbers, and `component` links a row to another recipe's newest batch by name or ID:
+
+```json
+{
+  "name": "Shoyu ramen",
+  "batch": {
+    "ingredients": [
+      { "id": 1, "name": "Chicken stock", "amount": "1.5", "unit": "cups", "group": "Broth", "component": "Chicken stock" },
+      { "id": 2, "name": "Soy sauce", "amount": "2", "unit": "tbsp", "group": "Tare" }
+    ],
+    "steps": ["Spoon [2] into the bowl and add hot [1]."],
+    "notes": ["Cooking note"], "next": ["Try next time"], "tasting": ["Tasting note"]
+  }
+}
+```
+
+`title`, `yieldAmount`, `yieldUnit` and `tags` (on the recipe) are optional. `add-batch` takes the `batch` object alone; reuse the IDs from `show` for ingredients that carry over. If a recipe changed in the window and in `recipe-cli` at the same time, the window keeps the `recipe-cli` version, reloads it and says so.
+
 ## Importing a method
 
 **File → Import Method…** fills one blank method from a `.method.json` file, for example one prepared by a script or an assistant. The file names the recipe and batch, repeats the batch's ingredients as they are now, and lists the steps:
