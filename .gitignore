@@ -19,3 +19,4 @@ __pycache__/
 # Local agent instructions
 CLAUDE.md
 AGENTS.md
+skills/
