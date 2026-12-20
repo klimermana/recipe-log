@@ -5,51 +5,46 @@ import SwiftUI
 #endif
 
 struct LibraryView: View {
-    @Bindable var j: Journal
+    @Bindable var journal: Journal
     @Environment(\.undoManager) var undo
     @State var columns: NavigationSplitViewVisibility = .all
     @State private var pendingDeletion: Batch?
     @FocusState var searching: Bool
-    var filtered: [Record] {
-        j.records.filter { r in
-            guard r.archived == (j.filter == "Archive"), j.filter != "Favorites" || r.favorite else {
-                return false
-            }
-            return j.search.isEmpty || r.name.localizedCaseInsensitiveContains(j.search)
-                || r.tags.localizedCaseInsensitiveContains(j.search)
-                || r.names.contains { $0.localizedCaseInsensitiveContains(j.search) }
-        }
-    }
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 10) {
-                TextField("Find recipes or ingredients", text: $j.search).focused($searching).textFieldStyle(
-                    .roundedBorder
-                ).padding(.horizontal, 10)
-                Picker("Show", selection: $j.filter) {
-                    ForEach(["All", "Favorites", "Archive"], id: \.self) { Text($0) }
+                TextField("Find recipes or ingredients", text: $journal.search).focused($searching)
+                    .textFieldStyle(
+                        .roundedBorder
+                    ).padding(.horizontal, 10)
+                Picker("Show", selection: $journal.filter) {
+                    ForEach(LibraryFilter.allCases, id: \.self) { Text($0.rawValue) }
                 }.help("Filter recipes by favorites or archive").padding(.horizontal, 10)
                 List(
                     selection: Binding<UUID?>(
-                        get: { j.active ? j.recipe.id : nil },
-                        set: { id in if let r = j.records.first(where: { $0.key == id }) { j.open(r) } })
+                        get: { journal.hasOpenRecipe ? journal.recipe.id : nil },
+                        set: { id in
+                            if let record = journal.records.first(where: { $0.key == id }) {
+                                journal.open(record)
+                            }
+                        })
                 ) {
-                    ForEach(filtered, id: \.key) { r in
+                    ForEach(journal.filtered, id: \.key) { record in
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                if r.favorite { Image(systemName: "heart.fill").foregroundStyle(.pink) }
-                                Text(r.name.isEmpty ? "Untitled recipe" : r.name).font(
+                                if record.favorite { Image(systemName: "heart.fill").foregroundStyle(.pink) }
+                                Text(record.name.isEmpty ? "Untitled recipe" : record.name).font(
                                     .system(size: 16, weight: .semibold, design: .serif)
                                 ).lineLimit(2)
                             }
                             Text(
-                                "\(r.count) \(r.count==1 ? "batch" : "batches") · \(r.last.formatted(date:.abbreviated,time:.omitted))"
+                                "\(record.count) \(record.count==1 ? "batch" : "batches") · \(record.last.formatted(date:.abbreviated,time:.omitted))"
                             ).font(.caption).foregroundStyle(.secondary)
-                        }.padding(.vertical, 5).tag(r.key)
+                        }.padding(.vertical, 5).tag(record.key)
                             .contextMenu {
                                 Button("Rename Recipe") {
-                                    if j.recipe.id != r.key { j.open(r) }
-                                    j.renaming = .recipe
+                                    if journal.recipe.id != record.key { journal.open(record) }
+                                    journal.renaming = .recipe
                                 }.help("Edit this recipe's name")
                             }
                     }
@@ -58,33 +53,34 @@ struct LibraryView: View {
                 .toolbar {
                     ToolbarItemGroup {
                         Button("Ingredient Notes", systemImage: "carrot") {
-                            j.noteFor = nil
-                            j.panel = .ingredients
+                            journal.noteFor = nil
+                            journal.panel = .ingredients
                         }.help("Notes about ingredients: brands to use or avoid (⇧⌘I)").disabled(
-                            j.library == nil)
-                        Button("New Recipe", systemImage: "square.and.pencil") { j.open(nil) }.help(
+                            journal.library == nil)
+                        Button("New Recipe", systemImage: "square.and.pencil") { journal.open(nil) }.help(
                             "Start a new recipe (⌘N)"
-                        ).disabled(j.library == nil)
+                        ).disabled(journal.library == nil)
                     }
                 }
         } content: {
-            if j.active {
+            if journal.hasOpenRecipe {
                 List(
                     selection: Binding(
-                        get: { j.selected },
+                        get: { journal.selected },
                         set: { id in
                             if let id {
-                                j.selected = id
-                                j.edit = j.batch.isBlank
+                                journal.selected = id
+                                journal.isEditing = journal.batch.isBlank
                             }
                         })
                 ) {
                     Section("Batches") {
-                        ForEach(j.recipe.batches.reversed()) { batch in
+                        ForEach(journal.recipe.batches.reversed()) { batch in
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(batch.label).fontWeight(.medium)
-                                if let base = j.recipe.base(of: batch) {
-                                    let summary = Comparison(base, batch, names: j.components.names).summary
+                                if let base = journal.recipe.base(of: batch) {
+                                    let summary = Comparison(base, batch, names: journal.components.names)
+                                        .summary
                                     if !summary.isEmpty {
                                         Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                             .help("Changed since #\(base.number)")
@@ -96,10 +92,10 @@ struct LibraryView: View {
                             }.padding(.vertical, 6).tag(batch.id)
                                 .contextMenu {
                                     Button("Rename Batch") {
-                                        j.selected = batch.id
-                                        j.renaming = .batch
+                                        journal.selected = batch.id
+                                        journal.renaming = .batch
                                     }.help("Edit this batch's title")
-                                    Button("New Batch from This") { j.duplicate(batch) }.help(
+                                    Button("New Batch from This") { journal.duplicate(batch) }.help(
                                         "Copy this batch into a new batch")
                                     Divider()
                                     deleteButton(batch)
@@ -108,46 +104,48 @@ struct LibraryView: View {
                     }
                 }.navigationSplitViewColumnWidth(min: 150, ideal: 195)
                     .toolbar {
-                        Button("New Batch", systemImage: "plus") { j.duplicate(j.batch) }.help(
+                        Button("New Batch", systemImage: "plus") { journal.duplicate(journal.batch) }.help(
                             "Start a new batch from the selected batch (⇧⌘N)")
                     }
             } else {
                 Text("No selection").foregroundStyle(.secondary)
             }
         } detail: {
-            if j.active {
-                Editor(j: j, b: $j.batch).id(j.batch.id)
+            if journal.hasOpenRecipe {
+                Editor(journal: journal, batch: $journal.batch).id(journal.batch.id)
                     .toolbar {
-                        Button("Favorite", systemImage: j.recipe.favorite ? "heart.fill" : "heart") {
-                            j.snapshot()
-                            j.recipe.favorite.toggle()
-                        }.help(j.recipe.favorite ? "Remove from Favorites" : "Add to Favorites")
-                        Button("Compare", systemImage: "rectangle.split.2x1") { j.panel = .compare }.help(
-                            j.recipe.batches.count < 2
-                                ? "Add a second batch to compare changes"
-                                : "Compare ingredients, steps and tasting notes (⇧⌘C)"
-                        ).disabled(
-                            j.recipe.batches.count < 2)
-                        Button("History", systemImage: "clock.arrow.circlepath") { j.panel = .history }
+                        Button("Favorite", systemImage: journal.recipe.favorite ? "heart.fill" : "heart") {
+                            journal.snapshot()
+                            journal.recipe.favorite.toggle()
+                        }.help(journal.recipe.favorite ? "Remove from Favorites" : "Add to Favorites")
+                        Button("Compare", systemImage: "rectangle.split.2x1") { journal.panel = .compare }
+                            .help(
+                                journal.recipe.batches.count < 2
+                                    ? "Add a second batch to compare changes"
+                                    : "Compare ingredients, steps and tasting notes (⇧⌘C)"
+                            ).disabled(
+                                journal.recipe.batches.count < 2)
+                        Button("History", systemImage: "clock.arrow.circlepath") { journal.panel = .history }
                             .help("View changes and tastings over time")
-                        Button("Scale", systemImage: "scalemass") { j.panel = .scale }.help(
+                        Button("Scale", systemImage: "scalemass") { journal.panel = .scale }.help(
                             "Preview a different yield or multiplier")
                         // A fixed label: changing a toolbar item's label or image rebuilds the AppKit toolbar.
-                        Toggle(isOn: $j.edit) { Label("Edit", systemImage: "pencil") }
+                        Toggle(isOn: $journal.isEditing) { Label("Edit", systemImage: "pencil") }
                             .toggleStyle(.button).help(
                                 "Edit ingredients and method (⌘E). Turn off to read, cook and take notes.")
                         Menu("More", systemImage: "ellipsis.circle") {
-                            Button(j.recipe.archived ? "Unarchive Recipe" : "Archive Recipe") {
-                                j.snapshot()
-                                j.recipe.archived.toggle()
-                                j.flush()
+                            Button(journal.recipe.archived ? "Unarchive Recipe" : "Archive Recipe") {
+                                journal.snapshot()
+                                journal.recipe.archived.toggle()
+                                journal.flush()
                             }.help(
-                                j.recipe.archived
+                                journal.recipe.archived
                                     ? "Return this recipe to the library" : "Move this recipe to the archive")
                             Divider()
-                            deleteButton(j.batch)
-                            Button("Delete Recipe…", role: .destructive) { j.confirmDelete = true }.help(
-                                "Review before deleting this recipe and its batches")
+                            deleteButton(journal.batch)
+                            Button("Delete Recipe…", role: .destructive) { journal.confirmDelete = true }
+                                .help(
+                                    "Review before deleting this recipe and its batches")
                         }.help("Archive or delete this recipe, or delete this batch")
                     }
             } else {
@@ -160,28 +158,32 @@ struct LibraryView: View {
                     Text("Record your first batch, then refine it one cook at a time.")
                 } actions: {
                     TimerButton()
-                    Button("New Recipe") { j.open(nil) }.help("Start a new recipe (⌘N)").buttonStyle(
+                    Button("New Recipe") { journal.open(nil) }.help("Start a new recipe (⌘N)").buttonStyle(
                         .borderedProminent
                     ).disabled(
-                        j.library == nil)
+                        journal.library == nil)
                 }
             }
         }
-        .onAppear { j.undo = undo }
+        .onAppear { journal.undo = undo }
         .background {
             Button("Find") {
                 columns = .all
                 searching = true
             }.help("Search recipes, ingredients and tags").keyboardShortcut("f").hidden()
         }
-        .alert("Recipe Log", isPresented: Binding(get: { j.error != nil }, set: { _ in j.error = nil })) {
-            Button("OK") { j.error = nil }.help("Dismiss this message")
+        .alert(
+            "Recipe Log",
+            isPresented: Binding(get: { journal.error != nil }, set: { _ in journal.error = nil })
+        ) {
+            Button("OK") { journal.error = nil }.help("Dismiss this message")
         } message: {
-            Text(j.error ?? "")
+            Text(journal.error ?? "")
         }
-        .alert("Delete this recipe and all its batches?", isPresented: $j.confirmDelete) {
+        .alert("Delete this recipe and all its batches?", isPresented: $journal.confirmDelete) {
             Button("Cancel", role: .cancel) {}.help("Keep the recipe")
-            Button("Delete", role: .destructive) { j.delete() }.help("Delete this recipe and its batches")
+            Button("Delete", role: .destructive) { journal.delete() }.help(
+                "Delete this recipe and its batches")
         }
         .alert(
             "Delete batch #\(pendingDeletion?.number ?? 0)?",
@@ -190,17 +192,17 @@ struct LibraryView: View {
             ), presenting: pendingDeletion
         ) { batch in
             Button("Cancel", role: .cancel) {}.help("Keep this batch")
-            Button("Delete Batch", role: .destructive) { j.deleteBatch(batch.id) }.help(
+            Button("Delete Batch", role: .destructive) { journal.deleteBatch(batch.id) }.help(
                 "Delete this batch and its notes")
         } message: { batch in
             Text(deletionMessage(batch))
         }
-        .sheet(item: $j.panel) { panel in
+        .sheet(item: $journal.panel) { panel in
             switch panel {
-            case .scale: ScaleView(j: j)
-            case .compare: CompareView(j: j)
-            case .history: HistorySheet(j: j)
-            case .ingredients: IngredientNotesPanel(j: j)
+            case .scale: ScaleView(journal: journal)
+            case .compare: CompareView(journal: journal)
+            case .history: HistorySheet(journal: journal)
+            case .ingredients: IngredientNotesPanel(journal: journal)
             }
         }
     }
@@ -210,10 +212,10 @@ struct LibraryView: View {
             .help("Review before deleting batch #\(batch.number)")
     }
     private func deletionMessage(_ batch: Batch) -> String {
-        let name = j.recipe.name.isEmpty ? "Untitled recipe" : j.recipe.name
+        let name = journal.recipe.name.isEmpty ? "Untitled recipe" : journal.recipe.name
         let message =
             "This removes batch #\(batch.number) from \(name), including its ingredients, method, notes and tastings."
-        if j.recipe.batches.count == 1 {
+        if journal.recipe.batches.count == 1 {
             return message + " The recipe will remain with a new blank batch."
         }
         return message

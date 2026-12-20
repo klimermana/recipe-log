@@ -16,7 +16,7 @@ func chili() -> Recipe {
     b.next = "Lower temperature."
     b.tastings[0].notes = "Too bitter"
     r.batches = [b]
-    r.nextKey = 4
+    r.nextReferenceID = 4
     return r
 }
 @Test func amounts() {
@@ -201,7 +201,7 @@ func chili() -> Recipe {
         TrackedValue(5, "Steep", kind: .time, "20", "min"),
     ]
     r.batches[0].steps[0].text = "Heat [1:⅔] to [v4]. Add [2] and steep [v5]."
-    r.nextKey = 6
+    r.nextReferenceID = 6
     let a = r.batches[0]
     #expect(
         a.render(a.steps[0].text) == "Heat 100 ml peanut oil to 250°F. Add 35 g shallots and steep 20 min.")
@@ -226,10 +226,10 @@ func chili() -> Recipe {
     #expect(
         b.document(notes: false).contains("TRACKED VALUES\nOil temperature: 275°F\nToast: until fragrant"))
     r.batches[1] = b
-    r.nextKey = 7
+    r.nextReferenceID = 7
     let restored = try Backup.read(JSONEncoder().encode(Backup([r])))
     #expect(restored.recipes == [r])
-    r.nextKey = 6
+    r.nextReferenceID = 6
     #expect(throws: (any Error).self) { try Backup.read(JSONEncoder().encode(Backup([r]))) }
 }
 

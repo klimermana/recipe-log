@@ -84,11 +84,11 @@ import Testing
     journal.duplicate()
     journal.deleteBatch(journal.batch.id)
     #expect(journal.selected == recipe.latest.id)
-    #expect(!journal.edit)
+    #expect(!journal.isEditing)
     journal.deleteBatch(recipe.latest.id)
     #expect(journal.recipe.id == recipe.id)
     #expect(journal.recipe.name == recipe.name)
-    #expect(journal.edit)
+    #expect(journal.isEditing)
     #expect(journal.batch.notes.isEmpty)
     #expect(journal.batch.number == 3)
     #expect(journal.selected == journal.batch.id)
@@ -168,4 +168,19 @@ import Testing
     let long = CookingColumns.ingredientMinimum([linked])
     #expect(long > 300)
     #expect(CookingColumns(leftMinimum: long).columns(552) == nil)
+}
+
+@Test @MainActor func notebookFlushesWithoutAnOpenRecipeAndBeforeSwitching() throws {
+    let database = try Library(memory: true)
+    let journal = Journal(store: database)
+    var note = IngredientNote("Salt")
+    note.notes = "Coarse"
+    journal.setNote(note)
+    #expect(try database.ingredientNotes()["Salt"] == nil)
+    #expect(journal.flush())
+    #expect(try database.ingredientNotes()["Salt"] == note)
+    note.notes = "Fine"
+    journal.setNote(note)
+    journal.open(nil)
+    #expect(try database.ingredientNotes()["Salt"] == note)
 }

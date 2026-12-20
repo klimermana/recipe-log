@@ -46,8 +46,8 @@ struct IngredientList: View {
 
     private func addRow(_ section: Int) {
         journal.snapshot()
-        let id = journal.recipe.nextKey
-        journal.recipe.nextKey += 1
+        let id = journal.recipe.nextReferenceID
+        journal.recipe.nextReferenceID += 1
         batch.layout.add(Ingredient(id), to: section)
         selection = RowSelection()
         amountFocus = id

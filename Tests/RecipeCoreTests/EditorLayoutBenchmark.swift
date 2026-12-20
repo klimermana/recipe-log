@@ -24,7 +24,7 @@ func groupedRecipe() -> Recipe {
     b.notes = "Garlic browned quickly."
     b.tastings[0].notes = "Too bitter"
     r.batches = [b]
-    r.nextKey = 30
+    r.nextReferenceID = 30
     return r
 }
 
@@ -49,12 +49,12 @@ func groupedRecipe() -> Recipe {
     var worst = 0.0
     for page in Editor.Page.allCases {
         for edit in [false, true] {
-            journal.edit = edit
+            journal.isEditing = edit
             journal.page = page
             let view = NSHostingView(
                 rootView: AnyView(
                     Editor(
-                        j: journal, b: Binding(get: { journal.batch }, set: { journal.batch = $0 })
+                        journal: journal, batch: Binding(get: { journal.batch }, set: { journal.batch = $0 })
                     ).environment(board)))
             view.frame = NSRect(x: 0, y: 0, width: 1100, height: 800)
             let mode = edit ? "Edit" : "Read"
@@ -63,7 +63,7 @@ func groupedRecipe() -> Recipe {
             journal.search += "x"
             _ = time("  Unrelated change") { view.layoutSubtreeIfNeeded() }
             for n in 1...3 {
-                journal.edit.toggle()
+                journal.isEditing.toggle()
                 worst = max(worst, time("  Toggle \(n)") { view.layoutSubtreeIfNeeded() })
             }
             view.rootView = AnyView(EmptyView())
@@ -90,7 +90,7 @@ func groupedRecipe() -> Recipe {
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let controller = NSHostingController(
-        rootView: LibraryView(j: journal).environment(TimerBoard(defaults: defaults)))
+        rootView: LibraryView(journal: journal).environment(TimerBoard(defaults: defaults)))
     let window = NSWindow(contentViewController: controller)
     window.setContentSize(NSSize(width: 1250, height: 810))
     window.setFrameOrigin(NSPoint(x: -4000, y: -4000))
@@ -108,11 +108,11 @@ func groupedRecipe() -> Recipe {
     _ = settle("Idle")
     var worst = 0.0
     for n in 1...4 {
-        journal.edit.toggle()
-        worst = max(worst, settle("Window toggle \(n) to \(journal.edit ? "Edit" : "Read")"))
+        journal.isEditing.toggle()
+        worst = max(worst, settle("Window toggle \(n) to \(journal.isEditing ? "Edit" : "Read")"))
     }
     window.close()
-    journal.edit = true
+    journal.isEditing = true
     journal.page = .ingredients
     _ = settle("Edit, Ingredients")
     for n in 1...4 {

@@ -26,26 +26,31 @@ struct Report<Content: View>: View {
 }
 
 struct ScaleView: View {
-    let j: Journal
-    @State var mode = 0
+    let journal: Journal
+    enum ScaleMode { case multiplier, target }
+    @State var mode = ScaleMode.multiplier
     @State var value = "2"
     var factor: Double? {
-        guard let n = mode == 0 ? Amount.parse(value) : j.batch.factor(for: value), n > 0, n.isFinite,
+        guard let n = mode == .multiplier ? Amount.parse(value) : journal.batch.factor(for: value), n > 0,
+            n.isFinite,
             n <= 100000
         else { return nil }
         return n
     }
     var body: some View {
-        Report("Scale " + j.batch.label) {
+        Report("Scale " + journal.batch.label) {
             HStack {
                 Picker("By", selection: $mode) {
-                    Text("Multiplier").tag(0)
-                    Text("Target yield").tag(1).disabled((Amount.parse(j.batch.yieldAmount) ?? 0) <= 0)
+                    Text("Multiplier").tag(ScaleMode.multiplier)
+                    Text("Target yield").tag(ScaleMode.target).disabled(
+                        (Amount.parse(journal.batch.yieldAmount) ?? 0) <= 0)
                 }.help("Choose a multiplier or a target yield").frame(width: 180)
                 TextField("Amount", text: $value).frame(width: 90)
-                Text(mode == 0 ? "×" : j.batch.yieldUnit)
+                Text(mode == .multiplier ? "×" : journal.batch.yieldUnit)
                 Spacer()
-                Button("Save as New Batch") { if let factor { j.duplicate(j.batch, factor: factor) } }.help(
+                Button("Save as New Batch") {
+                    if let factor { journal.duplicate(journal.batch, factor: factor) }
+                }.help(
                     "Create a draft with these amounts and keep the original"
                 )
                 .disabled(factor == nil).keyboardShortcut(.defaultAction)
@@ -55,7 +60,7 @@ struct ScaleView: View {
             ).foregroundStyle(.secondary)
             if let factor {
                 ScrollView {
-                    Text(j.batch.scaled(factor).document(notes: false)).lineSpacing(5).frame(
+                    Text(journal.batch.scaled(factor).document(notes: false)).lineSpacing(5).frame(
                         maxWidth: .infinity, alignment: .leading)
                 }
             } else {
@@ -67,20 +72,22 @@ struct ScaleView: View {
 }
 
 struct CompareView: View {
-    let j: Journal
+    let journal: Journal
     @State var left: UUID
     @State var right: UUID
-    init(j: Journal) {
-        self.j = j
+    init(journal: Journal) {
+        self.journal = journal
         let other =
-            j.recipe.base(of: j.batch)?.id ?? j.recipe.batches.last(where: { $0.id != j.batch.id })?.id
-            ?? j.batch.id
+            journal.recipe.base(of: journal.batch)?.id ?? journal.recipe.batches.last(where: {
+                $0.id != journal.batch.id
+            })?.id
+            ?? journal.batch.id
         _left = State(initialValue: other)
-        _right = State(initialValue: j.batch.id)
+        _right = State(initialValue: journal.batch.id)
     }
     func picker(_ title: String, _ value: Binding<UUID>) -> some View {
         Picker(title, selection: value) {
-            ForEach(j.recipe.batches) { b in Text(b.label).tag(b.id) }
+            ForEach(journal.recipe.batches) { b in Text(b.label).tag(b.id) }
         }.help("Choose the batch to compare")
     }
     var body: some View {
@@ -89,12 +96,12 @@ struct CompareView: View {
                 picker("From", $left)
                 picker("To", $right)
             }
-            if let a = j.recipe.batches.first(where: { $0.id == left }),
-                let b = j.recipe.batches.first(where: { $0.id == right })
+            if let a = journal.recipe.batches.first(where: { $0.id == left }),
+                let b = journal.recipe.batches.first(where: { $0.id == right })
             {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ChangeList(diff: Comparison(a, b, names: j.components.names))
+                        ChangeList(diff: Comparison(a, b, names: journal.components.names))
                         Divider()
                         HStack(alignment: .top, spacing: 18) {
                             Text(a.document(notes: true)).frame(maxWidth: .infinity, alignment: .leading)
@@ -122,16 +129,16 @@ struct ChangeList: View {
 }
 
 struct HistorySheet: View {
-    let j: Journal
+    let journal: Journal
     var body: some View {
-        Report("History · " + j.recipe.name) {
+        Report("History · " + journal.recipe.name) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    ForEach(j.recipe.batches.reversed()) { b in
+                    ForEach(journal.recipe.batches.reversed()) { b in
                         Text(b.label).font(.headline)
-                        if let base = j.recipe.base(of: b) {
+                        if let base = journal.recipe.base(of: b) {
                             Text("Changes from #\(base.number)").font(.caption).foregroundStyle(.secondary)
-                            ChangeList(diff: Comparison(base, b, names: j.components.names))
+                            ChangeList(diff: Comparison(base, b, names: journal.components.names))
                         }
                         ForEach(b.tastings.filter { !$0.notes.isEmpty }.sorted { $0.date < $1.date }) { t in
                             Text(t.date.formatted(date: .abbreviated, time: .omitted) + "   " + t.notes)

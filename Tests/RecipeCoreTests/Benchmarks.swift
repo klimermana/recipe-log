@@ -9,7 +9,7 @@ import Testing
     let db = try Library(memory: true)
     var seed = chili()
     for i in 4...20 { seed.batches[0].ingredients.append(Ingredient(i, "Ingredient \(i)", "2", "g")) }
-    seed.nextKey = 21
+    seed.nextReferenceID = 21
     for _ in 1...9 { seed.duplicate() }
     let recipes = (0..<500).map { i in
         var r = seed

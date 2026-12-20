@@ -42,7 +42,7 @@ import Testing
     try rejects { $0.batches[1].number = 1 }
     try rejects { $0.batches[0].parent = $0.latest.id }
     try rejects { $0.batches[0].values = [TrackedValue(1)] }
-    try rejects { $0.nextKey = Int.max - 1 }
+    try rejects { $0.nextReferenceID = Int.max - 1 }
     let notes = [IngredientNote(" Salt"), IngredientNote("salt")]
     let data = try JSONEncoder().encode(Backup([], ingredients: notes))
     #expect(throws: Error.self) { try Backup.read(data) }

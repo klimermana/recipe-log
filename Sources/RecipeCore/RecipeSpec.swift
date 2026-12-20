@@ -80,7 +80,7 @@ extension RecipeSpec {
         recipe.tags = tags ?? ""
         recipe.art = try RecipeArt.named(art)?.rawValue
         recipe.batches[0] = try batch.fill(recipe.batches[0], library: library, owner: recipe.id)
-        recipe.nextKey = (recipe.batches[0].ingredients.map(\.id).max() ?? 0) + 1
+        recipe.nextReferenceID = (recipe.batches[0].ingredients.map(\.id).max() ?? 0) + 1
         recipe.normalizeIngredientCase()
         return recipe
     }
@@ -91,19 +91,20 @@ extension BatchSpec {
     public func append(to recipe: inout Recipe, library: [Recipe]) throws {
         // Reference numbers are permanent: a new ingredient takes a fresh ID, as the app gives it.
         let earlier = recipe.batches.flatMap { b in b.ingredients.map { ($0.id, $0.name) } }
-        for item in ingredients where item.id < recipe.nextKey {
+        for item in ingredients where item.id < recipe.nextReferenceID {
             let same = earlier.contains {
                 $0.0 == item.id && $0.1.caseInsensitiveCompare(item.name) == .orderedSame
             }
             if !same && !recipe.latest.ingredients.contains(where: { $0.id == item.id }) {
-                throw SpecError.reusedID(item.id, next: recipe.nextKey)
+                throw SpecError.reusedID(item.id, next: recipe.nextReferenceID)
             }
         }
         var next = recipe
         next.duplicate()
         let index = next.batches.count - 1
         next.batches[index] = try fill(next.batches[index], library: library, owner: recipe.id)
-        next.nextKey = max(next.nextKey, (next.batches[index].ingredients.map(\.id).max() ?? 0) + 1)
+        next.nextReferenceID = max(
+            next.nextReferenceID, (next.batches[index].ingredients.map(\.id).max() ?? 0) + 1)
         next.normalizeIngredientCase()
         recipe = next
     }

@@ -53,7 +53,7 @@ A file argument of `-` reads standard input, and `--store PATH` works on another
 }
 ```
 
-Steps refer to ingredients by ID: `[1]` uses all of ingredient 1 and `[1:⅓]` a share of it. The app checks that the recipe and batch exist, that the ingredients still match and that the batch has no method yet, then imports and opens the Method tab. Use ⌘Z to undo. Method files contain personal recipe data; keep them out of source control.
+Steps refer to ingredients by ID: `[1]` uses all of ingredient 1 and `[1:⅓]` a share of it. The app checks that the recipe and batch exist, that the ingredients still match and that the batch has no method yet, then imports and shows the instructions on the Recipe tab in Read mode. Use ⌘Z to undo. Method files contain personal recipe data; keep them out of source control.
 ### Matching instructions across batches
 
 An optional `stepIDs` array accepts one UUID or null per step. Use an existing step UUID from `show` to record an edit. Without a supplied identity, unchanged instructions reuse IDs in occurrence order. New text gets a new identity. Only referenced tracked values carry over through `add-batch`.

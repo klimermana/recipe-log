@@ -145,12 +145,16 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
 }
 public struct Recipe: Codable, Identifiable, Equatable, Sendable {
     public var id = UUID(), name = "", tags = "", favorite = false, archived = false
-    public var batches = [Batch()], nextKey = 2
+    public var batches = [Batch()], nextReferenceID = 2
     /// A small JPEG shown beside the recipe name; nil shows the default illustration.
     public var picture: Data?
     /// A built-in drawing's raw value, chosen in the picture picker. Nil picks one from the name.
     public var art: String?
     private var highestDeletedNumber: Int?
+    enum CodingKeys: String, CodingKey {
+        case id, name, tags, favorite, archived, batches, picture, art, highestDeletedNumber
+        case nextReferenceID = "nextKey"
+    }
     public mutating func deleteBatch(_ id: UUID) {
         guard let index = batches.firstIndex(where: { $0.id == id }) else { return }
         let removed = batches.remove(at: index)
@@ -223,12 +227,12 @@ public struct Backup: Codable, Sendable {
             else { throw CocoaError(.fileReadCorruptFile) }
             let ids = Set(r.batches.map(\.id))
             guard !ids.isEmpty, ids.count == r.batches.count,
-                r.nextKey > 0, r.nextKey < Int.max - 1,
+                r.nextReferenceID > 0, r.nextReferenceID < Int.max - 1,
                 r.batches.allSatisfy({ b in
                     b.validHeaders && b.number > 0 && b.number < Int.max
                         && (b.parent.map(ids.contains) ?? true)
-                        && b.ingredients.allSatisfy { $0.id > 0 && $0.id < r.nextKey }
-                        && b.values.allSatisfy { $0.id > 0 && $0.id < r.nextKey }
+                        && b.ingredients.allSatisfy { $0.id > 0 && $0.id < r.nextReferenceID }
+                        && b.values.allSatisfy { $0.id > 0 && $0.id < r.nextReferenceID }
                         && Set(b.values.map(\.id)).count == b.values.count
                         && Set(b.ingredients.map(\.id)).count == b.ingredients.count
                         && Set(b.steps.map(\.id)).count == b.steps.count

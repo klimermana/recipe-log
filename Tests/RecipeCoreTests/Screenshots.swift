@@ -27,7 +27,7 @@ import Testing
     ]
     b.notes = "Gelled firmly overnight"
     broth.batches = [b]
-    broth.nextKey = 6
+    broth.nextReferenceID = 6
     broth.duplicate()
     broth.duplicate()
     try db.save(broth, existing: nil)
@@ -64,7 +64,7 @@ import Testing
     r.next = "Cut miso to 3 tbsp\nTry 275°F for the oil"
     r.tastings[0].notes = "Great body, needs more numbing heat"
     ramen.batches = [r]
-    ramen.nextKey = 12
+    ramen.nextReferenceID = 12
     ramen.duplicate()
     ramen.batches[1].ingredients[0].amount = "3"
     ramen.batches[1].values[0].value = "275"
@@ -76,7 +76,7 @@ import Testing
         var other = Recipe(name)
         other.tags = tags
         other.batches[0].ingredients = [Ingredient(1, "Placeholder", "1", "")]
-        other.nextKey = 2
+        other.nextReferenceID = 2
         try db.save(other, existing: nil)
     }
     var notes = IngredientNotebook()
@@ -108,8 +108,9 @@ import Testing
         setup(journal)
         let controller =
             notesPanel
-            ? NSHostingController(rootView: AnyView(NavigationStack { IngredientNotesPanel(j: journal) }))
-            : NSHostingController(rootView: AnyView(LibraryView(j: journal).environment(board)))
+            ? NSHostingController(
+                rootView: AnyView(NavigationStack { IngredientNotesPanel(journal: journal) }))
+            : NSHostingController(rootView: AnyView(LibraryView(journal: journal).environment(board)))
         let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -127,16 +128,16 @@ import Testing
         window.close()
     }
 
-    try shoot("read") { $0.edit = false }
-    try shoot("notes") { j in
-        j.edit = false
-        j.page = .notes
+    try shoot("read") { $0.isEditing = false }
+    try shoot("notes") { journal in
+        journal.isEditing = false
+        journal.page = .notes
     }
-    try shoot("edit") { j in
-        j.edit = true
-        j.page = .ingredients
+    try shoot("edit") { journal in
+        journal.isEditing = true
+        journal.page = .ingredients
     }
-    try shoot("read-dark", dark: true) { $0.edit = false }
+    try shoot("read-dark", dark: true) { $0.isEditing = false }
     try shoot("ingredient-notes", size: NSSize(width: 820, height: 520), notesPanel: true) {
         $0.noteFor = "White miso"
     }

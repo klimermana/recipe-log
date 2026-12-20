@@ -19,7 +19,7 @@ func ramen(using broth: Recipe) -> Recipe {
     stock.component = ComponentLink(recipe: broth.id, batch: nil)
     r.batches[0].ingredients = [stock, Ingredient(2, "noodles", "2", "portions")]
     r.batches[0].steps = [Step("Simmer [1].")]
-    r.nextKey = 3
+    r.nextReferenceID = 3
     return r
 }
 
@@ -68,7 +68,7 @@ func ramen(using broth: Recipe) -> Recipe {
     try db.save(stock, existing: nil)
     var dish = Recipe("Ramen")
     dish.batches[0].ingredients = [Ingredient(1, "", "1", "l")]
-    dish.nextKey = 2
+    dish.nextReferenceID = 2
     try db.save(dish, existing: nil)
     let journal = Journal(store: db)
     let undo = UndoManager()

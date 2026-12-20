@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 /// The recipe's picture beside its name: a photo, a chosen drawing, or the drawing that fits the
 /// name. Click to choose; drop an image to use it as the photo.
 struct RecipePicture: View {
-    @Bindable var j: Journal
+    @Bindable var journal: Journal
     @State private var hovering = false
     @State private var targeted = false
     @State private var choosing = false
@@ -24,7 +24,7 @@ struct RecipePicture: View {
                     Image(nsImage: image).resizable().scaledToFill()
                         .frame(width: 86, height: 64).clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
-                    RecipeMark(art: j.recipe.drawing).opacity(hovering || targeted ? 0.35 : 1)
+                    RecipeMark(art: journal.recipe.drawing).opacity(hovering || targeted ? 0.35 : 1)
                     if hovering || targeted {
                         Image(systemName: "photo.badge.plus").font(.title2).foregroundStyle(.secondary)
                     }
@@ -47,7 +47,8 @@ struct RecipePicture: View {
             }
         }
         // Decode once per picture, not on every recipe edit.
-        .onChange(of: j.recipe.picture, initial: true) { _, data in image = data.flatMap(NSImage.init(data:))
+        .onChange(of: journal.recipe.picture, initial: true) { _, data in
+            image = data.flatMap(NSImage.init(data:))
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first, let data = PictureFile.thumbnail(url) else { return false }
@@ -59,14 +60,15 @@ struct RecipePicture: View {
     }
 
     private var picker: some View {
-        let chosen = j.recipe.picture == nil ? j.recipe.art.flatMap(RecipeArt.init(rawValue:)) : nil
-        let automatic = RecipeArt.of(name: j.recipe.name, tags: j.recipe.tags)
+        let chosen =
+            journal.recipe.picture == nil ? journal.recipe.art.flatMap(RecipeArt.init(rawValue:)) : nil
+        let automatic = RecipeArt.of(name: journal.recipe.name, tags: journal.recipe.tags)
         return VStack(alignment: .leading, spacing: 10) {
             Text("Recipe picture").font(.headline)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 5), spacing: 6) {
                 tile(
                     automatic, title: "Automatic: " + automatic.title,
-                    selected: j.recipe.picture == nil && chosen == nil
+                    selected: journal.recipe.picture == nil && chosen == nil
                 ) {
                     setDrawing(nil)
                 }
@@ -104,10 +106,10 @@ struct RecipePicture: View {
     }
 
     private func setDrawing(_ art: RecipeArt?) {
-        guard j.recipe.art != art?.rawValue || j.recipe.picture != nil else { return }
-        j.snapshot()
-        j.recipe.picture = nil
-        j.recipe.art = art?.rawValue
+        guard journal.recipe.art != art?.rawValue || journal.recipe.picture != nil else { return }
+        journal.snapshot()
+        journal.recipe.picture = nil
+        journal.recipe.art = art?.rawValue
         choosing = false
     }
 
@@ -115,33 +117,34 @@ struct RecipePicture: View {
         choosing = false
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image, .svg, .pdf]
-        panel.message = "Choose a picture for \(j.recipe.name.isEmpty ? "this recipe" : j.recipe.name)."
+        panel.message =
+            "Choose a picture for \(journal.recipe.name.isEmpty ? "this recipe" : journal.recipe.name)."
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = PictureFile.thumbnail(url) else {
-            j.error = "That file could not be read as a picture."
+            journal.error = "That file could not be read as a picture."
             return
         }
         setPhoto(data)
     }
 
     private func setPhoto(_ data: Data?) {
-        j.snapshot()
-        j.recipe.picture = data
+        journal.snapshot()
+        journal.recipe.picture = data
     }
 }
 
 /// Notes about one ingredient, shared by every recipe that uses it.
 struct IngredientNoteEditor: View {
-    @Bindable var j: Journal
+    @Bindable var journal: Journal
     let name: String
 
     private func field(_ key: WritableKeyPath<IngredientNote, String>) -> Binding<String> {
         Binding(
-            get: { j.note(for: name)[keyPath: key] },
+            get: { journal.note(for: name)[keyPath: key] },
             set: { value in
-                var note = j.note(for: name)
+                var note = journal.note(for: name)
                 note[keyPath: key] = value
-                j.setNote(note)
+                journal.setNote(note)
             })
     }
 
@@ -151,12 +154,12 @@ struct IngredientNoteEditor: View {
             section("Brands to use", "checkmark.circle", "Add a brand you like", field(\.use))
             section("Brands to avoid", "xmark.circle", "Add a brand to skip", field(\.avoid))
             section("Notes", "text.bubble", "Where to buy, how to store, substitutes…", field(\.notes))
-            let uses = j.recipes(using: name)
+            let uses = journal.recipes(using: name)
             if !uses.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Used in", systemImage: "book").font(.headline).foregroundStyle(.secondary)
                     ForEach(uses, id: \.key) { record in
-                        Button(record.name.isEmpty ? "Untitled recipe" : record.name) { j.open(record) }
+                        Button(record.name.isEmpty ? "Untitled recipe" : record.name) { journal.open(record) }
                             .buttonStyle(.link).help("Open this recipe")
                     }
                 }
@@ -176,12 +179,12 @@ struct IngredientNoteEditor: View {
 
 /// Opens an ingredient's notes in a popover. Shows a marker when notes exist.
 struct IngredientNoteButton: View {
-    @Bindable var j: Journal
+    @Bindable var journal: Journal
     let name: String
     @State private var open = false
 
     var body: some View {
-        let note = j.ingredientNotes[name]
+        let note = journal.ingredientNotes[name]
         Button {
             open = true
         } label: {
@@ -193,7 +196,7 @@ struct IngredientNoteButton: View {
         .accessibilityLabel("Notes about \(name)")
         .popover(isPresented: $open, arrowEdge: .trailing) {
             ScrollView {
-                IngredientNoteEditor(j: j, name: name).padding(18)
+                IngredientNoteEditor(journal: journal, name: name).padding(18)
             }.frame(width: 340).frame(minHeight: 220, maxHeight: 460)
         }
     }
@@ -210,20 +213,22 @@ struct IngredientNoteButton: View {
 
 /// Every ingredient note in one place, with the ingredients from the library to add more.
 struct IngredientNotesPanel: View {
-    @Bindable var j: Journal
+    @Bindable var journal: Journal
     @Environment(\.dismiss) private var dismiss
     @State private var selection: String?
     @State private var search = ""
 
-    init(j: Journal) {
-        self.j = j
-        _selection = State(initialValue: j.noteFor)
+    init(journal: Journal) {
+        self.journal = journal
+        _selection = State(initialValue: journal.noteFor)
     }
 
     private var names: [String] {
         var seen = Set<String>()
         let typed = search.trimmingCharacters(in: .whitespacesAndNewlines)
-        let all = [j.noteFor].compactMap { $0 } + j.ingredientNotes.sorted.map(\.name) + j.recent + [typed]
+        let all =
+            [journal.noteFor].compactMap { $0 } + journal.ingredientNotes.sorted.map(\.name) + journal.recent
+            + [typed]
         return all.filter { name in
             let key = IngredientNotebook.key(name)
             guard !key.isEmpty, seen.insert(key).inserted else { return false }
@@ -238,7 +243,7 @@ struct IngredientNotesPanel: View {
                     HStack {
                         Text(name)
                         Spacer()
-                        if j.ingredientNotes[name] != nil {
+                        if journal.ingredientNotes[name] != nil {
                             Image(systemName: "info.circle.fill").foregroundStyle(.tint)
                         }
                     }.tag(name)
@@ -254,7 +259,7 @@ struct IngredientNotesPanel: View {
         } detail: {
             if let selection {
                 ScrollView {
-                    IngredientNoteEditor(j: j, name: selection).padding(24)
+                    IngredientNoteEditor(journal: journal, name: selection).padding(24)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }.id(selection)
             } else {

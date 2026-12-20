@@ -61,7 +61,7 @@ private let ramen = """
     #expect(b.ingredients[0].name == "Chicken carcasses" && b.ingredients[1].prep == "Roasted")
     #expect(b.render(b.steps[0].text) == "Cover 2 Chicken carcasses and Chicken feet with cold water.")
     #expect(b.notes == "Stovetop" && b.next == "Reduce by a third" && b.tastings[0].notes == "Clean but thin")
-    #expect(broth.nextKey == 4)
+    #expect(broth.nextReferenceID == 4)
     let link = try #require(bowl.latest.ingredients[0].component)
     #expect(link.recipe == broth.id && link.batch == b.id && link.number == 1)
 
@@ -75,7 +75,7 @@ private let ramen = """
     let second = try #require(try Library(url: url).records().first { $0.name == "Chicken stock" }).load()
     #expect(second.batches.map(\.number) == [1, 2])
     #expect(second.latest.plan == "Reduce by a third" && second.latest.parent == b.id)
-    #expect(second.nextKey == 5)
+    #expect(second.nextReferenceID == 5)
 
     let reused = #"{"ingredients": [{"id": 3, "name": "Leek"}], "steps": []}"#
     #expect(throws: SpecError.reusedID(3, next: 5)) {
