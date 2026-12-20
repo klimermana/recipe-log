@@ -71,7 +71,7 @@ extension Editor {
                     "Prevent idle display sleep while this cooking view is open")
                 Button("Reset") {
                     checked.removeAll()
-                    currentStep = nil
+                    completedSteps.removeAll()
                 }.help("Clear this cooking checklist")
             }
         }.onChange(of: cooking && preventSleep, initial: true) { _, enabled in setAwake(enabled) }
@@ -87,14 +87,34 @@ extension Editor {
                 options: .idleDisplaySleepDisabled, reason: "Reading a recipe while cooking")
         }
     }
-    func check(_ item: Ingredient) -> some View {
-        Toggle(
-            item.name,
-            isOn: Binding(
-                get: { checked.contains(item.id) },
-                set: { included in
-                    if included { checked.insert(item.id) } else { checked.remove(item.id) }
-                })
-        ).labelsHidden().toggleStyle(.checkbox).accessibilityLabel("Prepared " + item.name)
+}
+
+extension Binding {
+    func toggleMembership<ID: Hashable>(_ id: ID) where Value == Set<ID> {
+        if !wrappedValue.insert(id).inserted { wrappedValue.remove(id) }
+    }
+}
+
+extension View {
+    /// Leave nested links and note buttons in charge of their own clicks.
+    @ViewBuilder func cookingRow<ID: Hashable>(enabled: Bool, id: ID, completed: Binding<Set<ID>>)
+        -> some View
+    {
+        if enabled {
+            let done = completed.wrappedValue.contains(id)
+            let toggle = { completed.toggleMembership(id) }
+            self.frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    Color.clear.contentShape(Rectangle()).onTapGesture(perform: toggle)
+                }
+                .focusable()
+                .onKeyPress(.space) {
+                    toggle()
+                    return .handled
+                }
+                .accessibilityAction(named: done ? "Mark incomplete" : "Mark done", toggle)
+        } else {
+            self
+        }
     }
 }

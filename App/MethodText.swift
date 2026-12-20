@@ -191,7 +191,8 @@ struct PortionEdit: Identifiable {
 }
 
 struct MethodText: NSViewRepresentable {
-    @Binding var text: String
+    let journal: Journal
+    let stepID: UUID
     let batch: Batch
     let session: StepSession
 
@@ -210,7 +211,7 @@ struct MethodText: NSViewRepresentable {
             let value = MethodView.stored(view.attributedString())
             revision += 1
             model = value
-            owner.text = value
+            owner.journal.updateStep(owner.stepID, in: owner.batch.id, text: value)
             owner.session.editing = nil
             view.typingAttributes = MethodText.style
             view.invalidateIntrinsicContentSize()
@@ -254,6 +255,11 @@ struct MethodText: NSViewRepresentable {
     func updateNSView(_ view: NSTextView, context: Context) {
         let coordinator = context.coordinator
         coordinator.owner = self
+        // An older SwiftUI render can arrive between native keystrokes. Read the live
+        // step before replacing text storage or moving the insertion point.
+        guard journal.selected == batch.id,
+            let text = journal.batch.steps.first(where: { $0.id == stepID })?.text
+        else { return }
         guard
             coordinator.model != text || coordinator.items != batch.ingredients
                 || coordinator.values != batch.values

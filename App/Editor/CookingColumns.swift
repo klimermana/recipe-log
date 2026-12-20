@@ -21,7 +21,7 @@ struct CookingColumns: Layout {
     }
     /// Amount column, gaps and buttons, plus the widest word in any name, which cannot wrap.
     static func ingredientMinimum(_ rows: [Ingredient], cooking: Bool = false) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: cooking ? 18 : NSFont.systemFontSize, weight: .bold)
+        let font = NSFont.systemFont(ofSize: cooking ? 15 : NSFont.systemFontSize, weight: .bold)
         let widest =
             rows.lazy.flatMap { $0.name.split(whereSeparator: \.isWhitespace) }
             .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0

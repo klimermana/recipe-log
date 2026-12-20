@@ -66,11 +66,6 @@ extension Editor {
     func heading(_ text: String) -> some View {
         HStack(spacing: 12) {
             Text(text).font(.system(size: 24, weight: .semibold, design: .serif))
-            if text == "Ingredients" {
-                Text("\(batch.ingredients.filter{!$0.name.isEmpty}.count)").font(.callout.bold())
-                    .foregroundStyle(
-                        colors.herb)
-            }
             Rectangle().fill(colors.herb.opacity(0.28)).frame(height: 1).layoutPriority(-1)
         }.padding(.top, 10)
     }

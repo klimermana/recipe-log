@@ -89,35 +89,57 @@ struct TimedInstruction: View {
     let recipe: String
     let batch: Int
     let step: Int
-    let large: Bool
+    var toggleDone: (() -> Void)?
     var body: some View {
         let times = CookingTime.find(in: text)
-        Text(linked(times)).help(
+        Group {
+            if toggleDone != nil, !times.isEmpty {
+                Text(linked(times)).textSelection(.enabled)
+            } else {
+                Text(linked(times)).allowsHitTesting(toggleDone == nil)
+            }
+        }.accessibilityIdentifier("instruction-\(step)").help(
             times.map {
                 "Click " + $0.label + " to start or view "
                     + Duration.seconds($0.seconds).formatted(
                         .units(allowed: [.hours, .minutes, .seconds], width: .wide))
             }.joined(separator: " • ")
-        ).font(large ? .title : .title3).lineSpacing(large ? 8 : 4)
+        ).font(toggleDone == nil ? .title3 : .system(size: 16)).lineSpacing(toggleDone == nil ? 4 : 5)
             .environment(
                 \.openURL,
                 OpenURLAction { url in
+                    if url.scheme == "recipe-check" {
+                        toggleDone?()
+                        return .handled
+                    }
                     guard url.scheme == "recipe-timer", let index = Int(url.lastPathComponent),
                         times.indices.contains(index)
                     else { return .discarded }
-                    board.start(
-                        CookingTimer(
-                            recipe: recipe, batch: batch, step: step, instruction: text, time: times[index],
-                            source: .init(batchID: batchID, stepID: stepID, index: index)))
+                    start(times[index], index: index)
                     return .handled
                 })
     }
+    func start(_ time: CookingTime, index: Int) {
+        board.start(
+            CookingTimer(
+                recipe: recipe, batch: batch, step: step, instruction: text, time: time,
+                source: .init(batchID: batchID, stepID: stepID, index: index)))
+    }
     func linked(_ times: [CookingTime]) -> AttributedString {
         let input = text as NSString
+        // Route non-duration text through the same link handler so it never intercepts a timer.
+        func plain(_ text: String) -> AttributedString {
+            var body = AttributedString(text)
+            if toggleDone != nil && !times.isEmpty {
+                body.link = URL(string: "recipe-check://toggle")
+                body.foregroundColor = .primary
+            }
+            return body
+        }
         var result = AttributedString()
         var start = 0
         for (i, time) in times.enumerated() {
-            result += AttributedString(
+            result += plain(
                 input.substring(with: NSRange(location: start, length: time.range.location - start)))
             var link = AttributedString(time.label)
             link.link = URL(string: "recipe-timer://start/\(i)")
@@ -126,7 +148,7 @@ struct TimedInstruction: View {
             result += link
             start = NSMaxRange(time.range)
         }
-        result += AttributedString(input.substring(from: start))
+        result += plain(input.substring(from: start))
         return result
     }
 }

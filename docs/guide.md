@@ -14,7 +14,7 @@ How to log, compare and refine recipes in Recipe Log. Back to the [README](../RE
 
 In Read mode the **Recipe** tab shows ingredients beside the method when the window is wide enough, and stacks them otherwise. Each batch in the list shows the names of ingredients that changed since the batch it started from, then Yield and Method when those changed. A scaled copy shows its multiplier.
 
-**History** lists every batch with its changes from the batch it started from, and its tasting notes. **New Batch** copies the selected batch. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** is copied into the new batch’s **Changes for this batch**, shown at its top. It stays with the batch even if the source is edited or deleted. Compare and History match method steps by identity, so inserting a step does not mark later steps as changed; reordered steps show where they moved from.
+**History** lists every batch with its changes from the batch it started from, and its tasting notes. **New Batch** at the top of the batch list copies the selected batch. The ingredient count appears beside the batch number above the recipe name. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** is copied into the new batch’s **Changes for this batch**, shown at its top. It stays with the batch even if the source is edited or deleted. Compare and History match method steps by identity, so inserting a step does not mark later steps as changed; reordered steps show where they moved from.
 
 Right-click a batch or choose **More → Delete Batch…** and review the confirmation. Deleting the only batch keeps the recipe with a fresh blank batch. Existing batches keep their numbers. Use ⌘Z before switching recipes to undo.
 
@@ -68,7 +68,7 @@ Use ⌘F to search, ⌘E to switch between Read and Edit, ⇧⌘I for ingredient
 
 ## Cooking and reviewing an experiment
 
-In Read mode, choose Cook above the recipe to enlarge the instructions. Check ingredients as you prepare them and click the number of the current step. Reset clears both. Progress is temporary and clears on leaving the batch. Keep display awake is optional and only applies while this cooking view is visible. The timer strip below the window returns to the original step. Finished timers show a bell and open the timer controls while the app is active.
+In Read mode, choose Cook above the recipe to enlarge the instructions. Click anywhere on an ingredient or instruction row to mark it done, or click again to undo. With a row focused, Space does the same. Timer links and ingredient buttons keep their usual actions. Leaving Cook hides the checkmarks. Reset or switching batches clears them. Keep display awake is optional and only applies while this cooking view is visible. The timer strip below the window returns to the original step. Finished timers show a bell and open the timer controls while the app is active.
 
 The triangle menu lists issues such as unused tracked values, invalid references, incomplete portions, quantities that stay unchanged during scaling and missing components. Select an issue to open the corresponding editor. A missing component batch must be explicitly replaced or unlinked.
 

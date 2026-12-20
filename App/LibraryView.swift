@@ -65,30 +65,39 @@ struct LibraryView: View {
                 }
         } content: {
             if journal.hasOpenRecipe {
-                List(
-                    selection: Binding(
-                        get: { journal.selected },
-                        set: { id in
-                            if let id {
-                                journal.recase()
-                                journal.selected = id
-                                journal.isEditing = journal.batch.isBlank
-                            }
-                        })
-                ) {
-                    Section("Batches") {
+                VStack(spacing: 6) {
+                    Button {
+                        journal.duplicate(journal.batch)
+                    } label: {
+                        Label("New Batch", systemImage: "plus").frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.large).padding(.horizontal, 10).padding(.top, 7)
+                    .help("Copy batch #\(journal.batch.number) into a new batch (⇧⌘N)")
+                    List(
+                        selection: Binding(
+                            get: { journal.selected },
+                            set: { id in
+                                if let id {
+                                    journal.recase()
+                                    journal.selected = id
+                                    journal.isEditing = journal.batch.isBlank
+                                }
+                            })
+                    ) {
                         ForEach(journal.recipe.batches.reversed()) { batch in
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(batch.label).fontWeight(.medium)
+                                Text(
+                                    batch.title.isEmpty
+                                        ? "Batch #\(batch.number)" : "#\(batch.number)  \(batch.title)"
+                                ).fontWeight(.semibold).lineLimit(2)
+                                Text(batch.date.formatted(date: .abbreviated, time: .omitted)).font(.callout)
+                                    .foregroundStyle(.secondary)
                                 if let base = journal.recipe.base(of: batch) {
                                     let summary = Comparison.summary(from: base, to: batch)
                                     if !summary.isEmpty {
                                         Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                             .help("Changed since #\(base.number)")
                                     }
-                                }
-                                if !batch.title.isEmpty {
-                                    Text(batch.date, style: .date).font(.caption).foregroundStyle(.secondary)
                                 }
                             }.padding(.vertical, 6).tag(batch.id)
                                 .contextMenu {
@@ -105,10 +114,6 @@ struct LibraryView: View {
                         }
                     }
                 }.navigationSplitViewColumnWidth(min: 150, ideal: 195)
-                    .toolbar {
-                        Button("New Batch", systemImage: "plus") { journal.duplicate(journal.batch) }.help(
-                            "Start a new batch from the selected batch (⇧⌘N)")
-                    }
             } else {
                 Text("No selection").foregroundStyle(.secondary)
             }

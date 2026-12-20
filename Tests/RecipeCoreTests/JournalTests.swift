@@ -182,3 +182,19 @@ import Testing
     journal.open(nil)
     #expect(try database.ingredientNotes()["Salt"] == note)
 }
+
+@Test @MainActor func lateStepEditsCannotChangeADifferentBatchWithTheSameStepID() throws {
+    let library = try Library(memory: true)
+    let recipe = chili()
+    try library.save(recipe, existing: nil)
+    let journal = Journal(store: library)
+    let source = journal.batch
+    let step = source.steps[0]
+    journal.duplicate()
+    journal.updateStep(step.id, in: source.id, text: "Late edit")
+    #expect(journal.batch.steps[0] == step)
+    journal.batch.steps.reverse()
+    journal.updateStep(step.id, in: journal.batch.id, text: "Updated")
+    #expect(journal.batch.steps.last?.text == "Updated")
+    #expect(journal.recipe.batches[0].steps[0] == step)
+}

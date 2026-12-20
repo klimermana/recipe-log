@@ -15,7 +15,7 @@ struct Editor: View {
     }
     @State var cookMode = false
     @State var checked = Set<Int>()
-    @State var currentStep: UUID?
+    @State var completedSteps = Set<UUID>()
     @State var preventSleep = false
     @State var activity: NSObjectProtocol?
     var page: Page { journal.page }
@@ -132,7 +132,6 @@ struct Editor: View {
         .onChange(of: journal.timerStep, initial: true) { _, step in
             if let step {
                 stepFilter = nil
-                currentStep = step
                 destination = step.uuidString
                 journal.timerStep = nil
             }
@@ -163,6 +162,6 @@ struct Editor: View {
                 heading("Method")
                 method(editing: false)
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }.font(cooking ? .title2 : .body).textSelection(.enabled)
+        }.font(cooking ? .system(size: 15) : .body).textSelection(.enabled)
     }
 }

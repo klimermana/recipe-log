@@ -71,21 +71,20 @@ extension Editor {
             let tags = tagged[step.id] ?? []
             if filter == nil || tags.contains(filter!) {
                 HStack(alignment: .top, spacing: 10) {
-                    if cooking {
-                        Button {
-                            currentStep = step.id
-                        } label: {
-                            Text("\(index + 1)").font(.title2.bold()).frame(width: 36, height: 36)
-                        }.accessibilityLabel("Mark step \(index+1) as current").accessibilityAddTraits(
-                            currentStep == step.id ? .isSelected : [])
-                    } else {
-                        Text("\(index + 1)").bold().frame(width: 25, height: 25).foregroundStyle(colors.paper)
-                            .background(colors.herb, in: Circle())
-                    }
+                    let done = cooking && completedSteps.contains(step.id)
+                    Group {
+                        if done {
+                            Image(systemName: "checkmark").accessibilityLabel("Step \(index+1) done")
+                        } else {
+                            Text("\(index + 1)")
+                        }
+                    }.bold().frame(width: 25, height: 25).foregroundStyle(colors.paper)
+                        .background(colors.herb, in: Circle()).allowsHitTesting(!cooking)
                     VStack(alignment: .leading, spacing: 4) {
                         if !tags.isEmpty {
                             Text(tags.joined(separator: " · ")).font(.caption.weight(.medium))
                                 .foregroundStyle(colors.herb).help("Ingredient groups used in this step")
+                                .allowsHitTesting(!cooking)
                         }
                         if editing {
                             stepEditor(step)
@@ -93,13 +92,13 @@ extension Editor {
                             TimedInstruction(
                                 batchID: batch.id, stepID: step.id, text: batch.render(step.text),
                                 recipe: journal.recipe.name,
-                                batch: batch.number, step: index + 1, large: cooking)
+                                batch: batch.number, step: index + 1,
+                                toggleDone: cooking ? { $completedSteps.toggleMembership(step.id) } : nil)
                         }
                     }
-                }.padding(cooking ? 8 : 0).background(
-                    !editing && currentStep == step.id ? Color.accentColor.opacity(0.16) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 10)
-                ).id(step.id.uuidString)
+                }.padding(.vertical, cooking ? 4 : 0)
+                    .cookingRow(enabled: cooking && !editing, id: step.id, completed: $completedSteps)
+                    .id(step.id.uuidString)
             }
         }
     }
@@ -147,13 +146,8 @@ extension Editor {
     func stepEditor(_ step: Step) -> some View {
         HStack(alignment: .top) {
             StepEditor(
-                step: Binding(
-                    get: { step },
-                    set: { updated in
-                        if let index = batch.steps.firstIndex(where: { $0.id == updated.id }) {
-                            batch.steps[index] = updated
-                        }
-                    }), batch: batch, track: addValue, update: updateValue, active: activeStep == step.id,
+                journal: journal, stepID: step.id, batch: batch, track: addValue, update: updateValue,
+                active: activeStep == step.id,
                 activate: { activeStep = step.id })
             Menu("Step options", systemImage: "ellipsis") {
                 Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")

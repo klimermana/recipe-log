@@ -26,7 +26,7 @@ struct NameField: View {
             .textFieldStyle(.plain).font(.body.weight(.medium)).lineLimit(1...)
             .padding(.vertical, 4)
             .autocorrectionDisabled()
-            .focused($focused)
+            .focused($focused).accessibilityIdentifier("ingredientName")
             .onChange(of: focused) { _, editing in
                 if !editing {
                     suggestions = []

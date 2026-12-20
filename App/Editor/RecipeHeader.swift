@@ -9,8 +9,18 @@ extension Editor {
     @ViewBuilder var header: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("BATCH  \(batch.number)")
-                    .font(.caption.bold()).tracking(1.5).foregroundStyle(colors.paprika)
+                let count = batch.ingredients.count {
+                    !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                }
+                HStack(spacing: 8) {
+                    Text("BATCH  \(batch.number)").font(.caption.bold()).tracking(1.5).foregroundStyle(
+                        colors.paprika)
+                    if count > 0 {
+                        Text("·").foregroundStyle(.secondary)
+                        Text(count == 1 ? "1 ingredient" : "\(count) ingredients").font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 // Names and titles can be changed in either mode.
                 TextField("Recipe name", text: $journal.recipe.name).textFieldStyle(.plain).focused($naming)
                     .accessibilityIdentifier("recipeName")

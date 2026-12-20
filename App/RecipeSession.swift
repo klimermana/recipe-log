@@ -15,6 +15,12 @@ extension Journal {
             }
         }
     }
+    func updateStep(_ id: UUID, in batchID: UUID, text: String) {
+        guard hasOpenRecipe, selected == batchID,
+            let index = batch.steps.firstIndex(where: { $0.id == id }), batch.steps[index].text != text
+        else { return }
+        batch.steps[index].text = text
+    }
     func updateIngredient(
         _ id: Int, in batchID: UUID, field: WritableKeyPath<Ingredient, String>, value: String
     ) {

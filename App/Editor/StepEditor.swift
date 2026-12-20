@@ -6,7 +6,8 @@ import SwiftUI
 #endif
 
 struct StepEditor: View {
-    @Binding var step: Step
+    let journal: Journal
+    let stepID: UUID
     let batch: Batch
     let track: (TrackedValue) -> TrackedValue
     let update: (TrackedValue) -> Void
@@ -31,7 +32,7 @@ struct StepEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            MethodText(text: $step.text, batch: batch, session: session)
+            MethodText(journal: journal, stepID: stepID, batch: batch, session: session)
                 .background(.background, in: RoundedRectangle(cornerRadius: 7))
                 .overlay {
                     RoundedRectangle(cornerRadius: 7).stroke(.secondary.opacity(0.25)).allowsHitTesting(false)

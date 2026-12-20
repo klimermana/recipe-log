@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Keep the insertion point stable when typing a new method step and remove the persistent step highlight after leaving Cook.
 - Keep the Ingredients heading on one line by shortening the decorative rule on narrower batch pages.
 - Improve contrast for ingredient note icons and method warnings, and allow more room for cooking checkboxes.
 - Listing drawings no longer touches the library. Sidebar summaries skip detailed method rendering.
@@ -16,7 +17,7 @@ All notable changes to this project are documented here. The format follows
 - Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.
 
 ### Added
-- Cook with larger text, temporary checklists, current steps and optional display wakefulness. Return from the timer strip to an instruction. Select focused ingredient rows with Space and reorder with Command-Option-Up or Down.
+- Cook with a modest text increase and optional display wakefulness. Click ingredient and method rows to check off multiple items. Checkmarks only appear in Cook mode. Return from the timer strip to an instruction. Select focused ingredient rows with Space and reorder with Command-Option-Up or Down.
 - Compare quantities and tasting notes side by side. Jump from recipe checks to issues, and start a new batch directly from an earlier edit.
 - Fresh, validated exports, recipes-only recovery, single recipe import and export, restore previews and rotating local backups.
 - `recipe-cli` command for scripts and agents: list and show recipes as JSON, create a whole recipe
@@ -59,7 +60,7 @@ All notable changes to this project are documented here. The format follows
 - Page tabs look like folder tabs joined to the page; the method's ingredient group tabs match.
 - Ingredient names, prep notes and group names use sentence case; existing recipes update when
   opened.
-- New Recipe, Ingredient Notes and New Batch moved to the toolbars above their columns.
+- New Recipe and Ingredient Notes appear in the sidebar toolbar. A labeled New Batch button sits above the batch list. Ingredient totals appear beside the batch number on the recipe page.
 - Read mode filters method steps by ingredient group with tabs instead of a menu.
 - A new batch keeps the source batch's "Try next time" as its own "Changes for this batch", shown at the
   top and editable.
