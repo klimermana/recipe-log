@@ -40,8 +40,9 @@ extension Batch {
         var result = [UUID: [String]]()
         for step in steps {
             let used = Set(
-                step.text.matches(of: /\[([0-9]+)(?::[^\]]+)?\]/).compactMap {
-                    Int($0.1).flatMap { groupOf[$0] }
+                MethodToken.parse(step.text).compactMap { token -> Int? in
+                    guard case .ingredient(let portion) = token.kind else { return nil }
+                    return groupOf[portion.id]
                 })
             result[step.id] = used.sorted().map { sections[$0].title }
         }

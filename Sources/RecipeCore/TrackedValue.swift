@@ -64,9 +64,5 @@ extension Batch {
         get { trackedValues ?? [] }
         set { trackedValues = newValue.isEmpty ? nil : newValue }
     }
-    func renderValues(_ source: String) -> String {
-        source.replacing(/\[v([0-9]+)\]/) { match in
-            values.first { $0.id == Int(match.1) }?.label ?? "⚠ Missing value"
-        }
-    }
+
 }

@@ -40,10 +40,7 @@ public struct MethodImport: Codable, Sendable {
         else { throw Failure.populated }
         guard !steps.isEmpty else { throw Failure.invalid }
         for text in steps {
-            let rendered = batch.render(text)
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                !rendered.contains("⚠"), !rendered.contains("["), !rendered.contains("]")
-            else { throw Failure.invalid }
+            guard batch.accepts(text) else { throw Failure.invalid }
         }
         recipe.batches[index].steps = steps.map(Step.init)
     }

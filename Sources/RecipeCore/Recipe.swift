@@ -111,59 +111,6 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         }
         return m / n
     }
-    // Reference numbers are permanent within a recipe, independent of row position.
-    public func render(_ source: String) -> String {
-        let rendered = renderValues(source).replacing(/\[([0-9]+)(?::([^\]]+))?\]/) { match in
-            guard let item = ingredients.first(where: { $0.id == Int(match.1) }), !item.name.isEmpty else {
-                return "⚠ Missing ingredient"
-            }
-            guard let share = Amount.parse(String(match.2 ?? "1")), share > 0, share <= 1 else {
-                return "⚠ Invalid portion"
-            }
-            return item.label(share)
-        }
-        // Free text can be ambiguous. Show recipe amounts separately until linked.
-        let mentions = ingredients.filter { item in
-            !item.name.isEmpty && !item.amount.isEmpty && source.localizedCaseInsensitiveContains(item.name)
-                && source.range(
-                    of: "\\b" + NSRegularExpression.escapedPattern(for: item.name) + "\\b",
-                    options: [.regularExpression, .caseInsensitive]) != nil
-        }
-        if mentions.isEmpty { return rendered }
-        return rendered + "\nRecipe amounts: " + mentions.map { $0.label() }.joined(separator: ", ")
-    }
-    public var warnings: [String] {
-        var problems = [String]()
-        var totals = [Int: Double]()
-        for (index, step) in steps.enumerated() {
-            let prefix = "Step \(index+1): "
-            for match in step.text.matches(of: /\[([0-9]+)(?::([^\]]+))?\]/) {
-                guard let portion = Portion(String(match.0)) else {
-                    problems.append(prefix + "Invalid portion")
-                    continue
-                }
-                guard ingredients.contains(where: { $0.id == portion.id && !$0.name.isEmpty }) else {
-                    problems.append(prefix + "Missing ingredient " + String(match.0))
-                    continue
-                }
-                totals[portion.id, default: 0] += portion.share
-            }
-            for match in step.text.matches(of: /\[v([0-9]+)\]/)
-            where !values.contains(where: { $0.id == Int(match.1) }) {
-                problems.append(prefix + "Missing tracked value " + String(match.0))
-            }
-            for item in ingredients
-            where !item.name.isEmpty
-                && step.text.range(
-                    of: "\\b" + NSRegularExpression.escapedPattern(for: item.name) + "\\b",
-                    options: [.regularExpression, .caseInsensitive]) != nil
-            { problems.append(prefix + "Check unlinked mention of " + item.name) }
-        }
-        for item in ingredients where totals[item.id, default: 0] > 1.00000001 {
-            problems.append("More than 100% allocated for " + item.name)
-        }
-        return problems
-    }
     public func document(notes include: Bool) -> String {
         var lines = [label, "Yield: " + yieldAmount + " " + yieldUnit, "", "INGREDIENTS"]
         for section in layout.sections {

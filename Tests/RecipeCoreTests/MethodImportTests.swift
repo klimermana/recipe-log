@@ -65,3 +65,11 @@ import Testing
     #expect(r.latest.layout.sections.last?.title == "Dry in bowl")
     #expect(r.latest.ingredients.first { $0.id == 1 }?.group == "Dry in bowl")
 }
+
+@Test func importValidatesSourceReferencesIndependentlyOfDisplayLabels() throws {
+    var recipe = Recipe("Soup")
+    recipe.batches[0].ingredients[0].name = "Oil [mild]"
+    let patch = MethodImport(recipe: recipe, batch: recipe.latest, steps: ["🌶️ Add [1]."])
+    try patch.apply(to: &recipe)
+    #expect(recipe.latest.render(recipe.latest.steps[0].text) == "🌶️ Add Oil [mild].")
+}

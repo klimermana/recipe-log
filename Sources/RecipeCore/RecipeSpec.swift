@@ -154,12 +154,14 @@ extension BatchSpec {
             return step
         }
         if b.steps.isEmpty { b.steps = [Step()] }
-        b.values = base.values.filter { value in steps.contains { $0.contains(value.token) } }
+        let referenced = Set(
+            steps.flatMap(MethodToken.parse).compactMap { token -> Int? in
+                if case .tracked(let id) = token.kind { return id }
+                return nil
+            })
+        b.values = base.values.filter { referenced.contains($0.id) }
         for (n, text) in steps.enumerated() {
-            let rendered = b.render(text)
-            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                !rendered.contains("⚠"), !rendered.contains("["), !rendered.contains("]")
-            else { throw SpecError.badStep(n + 1, text) }
+            guard b.accepts(text) else { throw SpecError.badStep(n + 1, text) }
         }
         return b
     }

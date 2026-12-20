@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Validate method references directly so bracketed ingredient labels import correctly.
 - Preserve unchanged CLI step identities, show scaled component changes and prevent navigation to a different batch after deletion. Compare uses the History baseline. Unfiltered methods show all steps when group tabs disappear.
 - Correct decimal-comma timers, edited countdowns, broken method warnings and sidebar order after changing dates. Reject ambiguous backups.
 - Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.

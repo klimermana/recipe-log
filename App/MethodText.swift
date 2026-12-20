@@ -261,21 +261,19 @@ struct MethodText: NSViewRepresentable {
         coordinator.updating = true
         defer { coordinator.updating = false }
         let value = NSMutableAttributedString(string: text, attributes: Self.style)
-        for match in text.matches(of: /\[(v?)([0-9]+)(?::[^\]]+)?\]/).reversed() {
-            let token = String(match.0)
-            if !match.1.isEmpty {
-                if let tracked = batch.values.first(where: { $0.id == Int(match.2) }) {
-                    value.replaceCharacters(
-                        in: NSRange(match.range, in: text), with: StepSession.chip(tracked))
-                }
-                continue
+        for token in MethodToken.parse(text).reversed() {
+            let chip: NSAttributedString
+            switch token.kind {
+            case .tracked(let id):
+                guard let tracked = batch.values.first(where: { $0.id == id }) else { continue }
+                chip = StepSession.chip(tracked)
+            case .ingredient(let portion):
+                guard let item = batch.ingredients.first(where: { $0.id == portion.id }) else { continue }
+                chip = NSAttributedString(
+                    attachment: IngredientAttachment(token: token.source, label: portion.label(for: item)))
+            case .text, .invalid: continue
             }
-            guard let portion = Portion(token),
-                let ingredient = batch.ingredients.first(where: { $0.id == portion.id })
-            else { continue }
-            let chip = IngredientAttachment(token: token, label: portion.label(for: ingredient))
-            value.replaceCharacters(
-                in: NSRange(match.range, in: text), with: NSAttributedString(attachment: chip))
+            value.replaceCharacters(in: token.range, with: chip)
         }
         let caret = coordinator.model == nil ? value.length : view.selectedRange().location
         view.textStorage?.setAttributedString(value)
