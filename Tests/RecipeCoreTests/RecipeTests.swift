@@ -249,3 +249,33 @@ func chili() -> Recipe {
             "COOKING NOTES\n• Toasted spices\n• Used less salt\n\nTRY NEXT TIME\n• Lower temperature."))
     #expect(printed.contains("\n• Too bitter"))
 }
+
+@Test @MainActor func ingredientNotesPersistBesideTheStoreAndTravelInBackups() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    var recipe = chili()
+    recipe.picture = Data([0xFF, 0xD8, 0xFF])
+    var note = IngredientNote(" Gochugaru")
+    note.use = "Mother-in-law's\nTaekyung"
+    note.avoid = "Generic chili flakes"
+    do {
+        let library = try Library(url: folder.appendingPathComponent("Test.store"))
+        try library.save(recipe, existing: nil)
+        var notebook = try library.ingredientNotes()
+        notebook[note.name] = note
+        notebook["shallots"] = IngredientNote("shallots")
+        try library.save(notebook)
+    }
+    let reopened = try Library(url: folder.appendingPathComponent("Test.store"))
+    let notebook = try reopened.ingredientNotes()
+    #expect(notebook["GOCHUGARU"]?.use == note.use && notebook["shallots"] == nil)
+    #expect(try reopened.records().first?.load().picture == recipe.picture)
+
+    let backup = try JSONEncoder().encode(Backup([recipe], ingredients: notebook.sorted))
+    let other = try Library(memory: true)
+    try other.restore(backup)
+    #expect(try other.ingredientNotes().sorted == notebook.sorted)
+    try other.restore(JSONEncoder().encode(Backup([recipe])))
+    #expect(try other.ingredientNotes().sorted == notebook.sorted)
+}

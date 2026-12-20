@@ -246,6 +246,9 @@ struct IngredientList: View {
                 Button("Move Up") { change { $0.nudge(ids, up: true) } }.help("Move up within the group")
                 Button("Move Down") { change { $0.nudge(ids, up: false) } }.help("Move down within the group")
                 Divider()
+                Button("Ingredient Notes…") { journal.showNote(item.name) }.help(
+                    "Brands to use or avoid and other notes about this ingredient"
+                ).disabled(item.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 Menu("Link to Recipe") {
                     ForEach(choices, id: \.id) { choice in
                         Button(choice.name.isEmpty ? "Untitled recipe" : choice.name) {

@@ -185,6 +185,8 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
 public struct Recipe: Codable, Identifiable, Equatable, Sendable {
     public var id = UUID(), name = "", tags = "", favorite = false, archived = false
     public var batches = [Batch()], nextKey = 2
+    /// A small JPEG shown beside the recipe name; nil shows the default illustration.
+    public var picture: Data?
     private var highestDeletedNumber: Int?
     public mutating func deleteBatch(_ id: UUID) {
         guard let index = batches.firstIndex(where: { $0.id == id }) else { return }
@@ -230,7 +232,12 @@ public struct Recipe: Codable, Identifiable, Equatable, Sendable {
 }
 public struct Backup: Codable, Sendable {
     public var version = 1, recipes: [Recipe]
-    public init(_ recipes: [Recipe]) { self.recipes = recipes }
+    /// Absent in backups made before ingredient notes; restoring those keeps the current notes.
+    public var ingredients: [IngredientNote]?
+    public init(_ recipes: [Recipe], ingredients: [IngredientNote]? = nil) {
+        self.recipes = recipes
+        self.ingredients = ingredients
+    }
     public static func read(_ data: Data) throws -> Backup {
         let backup = try JSONDecoder().decode(Self.self, from: data)
         guard backup.version == 1, Set(backup.recipes.map(\.id)).count == backup.recipes.count else {

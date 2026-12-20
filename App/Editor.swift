@@ -12,14 +12,12 @@ struct Editor: View {
         case method = "Method"
         case notes = "Notes"
     }
-    @State private var page: Page
-    init(j: Journal, b: Binding<Batch>, page: Page = .ingredients) {
-        self.j = j
-        _b = b
-        _page = State(initialValue: page)
-    }
+    private var page: Page { j.page }
     @State private var stepFilter: String?
+    @State private var activeStep: UUID?
     @FocusState private var naming: Bool
+    @FocusState private var titling: Bool
+    @FocusState private var tagging: Bool
     @Environment(\.colorScheme) private var scheme
     private var colors: CookbookColors { CookbookColors(dark: scheme == .dark) }
     /// Read mode has Recipe and Notes; Edit mode has Ingredients and Method. Notes are taken while reading.
@@ -29,23 +27,22 @@ struct Editor: View {
     }
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Picker("Batch section", selection: Binding(get: { shown }, set: { page = $0 })) {
-                    if j.edit {
-                        Text(Page.ingredients.rawValue).tag(Page.ingredients)
-                        Text(Page.method.rawValue).tag(Page.method)
-                    } else {
-                        Text("Recipe").tag(Page.ingredients)
-                        Text(Page.notes.rawValue).tag(Page.notes)
-                    }
-                }.help("Recipe and Notes while reading; Ingredients and Method while editing")
-                    .labelsHidden().pickerStyle(.segmented).frame(maxWidth: 420)
+            HStack(alignment: .bottom) {
+                FolderTabs(
+                    tabs: j.edit
+                        ? [
+                            (Page.ingredients, Page.ingredients.rawValue),
+                            (Page.method, Page.method.rawValue),
+                        ]
+                        : [(Page.ingredients, "Recipe"), (Page.notes, Page.notes.rawValue)],
+                    selection: Binding(get: { shown }, set: { j.page = $0 }), paper: colors.paper,
+                    tray: colors.paper.opacity(0.6)
+                ).help("Recipe and Notes while reading; Ingredients and Method while editing")
                 Spacer(minLength: 4)
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
-                TimerButton().fixedSize()
-            }.padding(.horizontal, 20).padding(.vertical, 12)
-            Divider()
+                TimerButton().fixedSize().padding(.bottom, 6)
+            }.padding(.horizontal, 20).padding(.top, 10).background(colors.tray)
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -66,14 +63,22 @@ struct Editor: View {
                     )
                     .frame(maxWidth: .infinity)
                 }.id(shown)
-            }
+            }.background(colors.paper)
         }
-        .background(colors.paper)
+        .background(colors.tray)
         .tint(colors.paprika)
         .onAppear { if j.recipe.name.isEmpty { naming = true } }
+        .onChange(of: j.renaming, initial: true) { _, request in
+            switch request {
+            case .recipe: naming = true
+            case .batch: titling = true
+            case nil: return
+            }
+            j.renaming = nil
+        }
         .onChange(of: j.importedMethodID, initial: true) { _, id in
             if id == b.id {
-                page = .method
+                j.page = .method
                 j.importedMethodID = nil
             }
         }
@@ -169,22 +174,20 @@ struct Editor: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("BATCH  \(b.number)")
                     .font(.caption.bold()).tracking(1.5).foregroundStyle(colors.paprika)
-                if j.edit {
-                    TextField("Recipe name", text: $j.recipe.name).textFieldStyle(.plain).focused($naming)
-                        .font(.system(size: 36, weight: .bold, design: .serif))
+                // Names and titles can be changed in either mode.
+                TextField("Recipe name", text: $j.recipe.name).textFieldStyle(.plain).focused($naming)
+                    .font(.system(size: 36, weight: .bold, design: .serif))
+                if j.edit || !j.recipe.tags.isEmpty || tagging {
                     TextField("Add tags, separated by commas", text: $j.recipe.tags).textFieldStyle(.plain)
-                        .foregroundStyle(colors.herb)
-                } else {
-                    Text(j.recipe.name.isEmpty ? "Untitled recipe" : j.recipe.name).font(
-                        .system(size: 36, weight: .bold, design: .serif))
-                    if !j.recipe.tags.isEmpty { Text(j.recipe.tags).foregroundStyle(colors.herb) }
+                        .foregroundStyle(colors.herb).focused($tagging)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            ChiliMark().frame(width: 86, height: 64)
+            RecipePicture(j: j)
         }
         if j.edit {
             HStack(spacing: 8) {
                 TextField("Give this batch a title", text: $b.title).font(.headline).textFieldStyle(.plain)
+                    .focused($titling)
                 DatePicker("Prepared", selection: $b.date, displayedComponents: .date).help(
                     "Change the date you made this batch"
                 ).labelsHidden()
@@ -197,7 +200,8 @@ struct Editor: View {
             }
         } else {
             HStack {
-                if !b.title.isEmpty { Text(b.title).font(.headline) }
+                TextField("Add a batch title", text: $b.title).font(.headline).textFieldStyle(.plain)
+                    .focused($titling).fixedSize()
                 Text(b.date, style: .date)
                 if !b.yieldAmount.isEmpty { Text("·  Makes \(b.yieldAmount) \(b.yieldUnit)") }
             }
@@ -228,6 +232,7 @@ struct Editor: View {
                         if let link = i.component {
                             ComponentBadge(journal: j, id: i.id, link: link, editable: false)
                         }
+                        if !i.name.isEmpty { IngredientNoteButton(j: j, name: i.name) }
                     }
                 }
             }
@@ -348,7 +353,8 @@ struct Editor: View {
                         if let index = b.steps.firstIndex(where: { $0.id == updated.id }) {
                             b.steps[index] = updated
                         }
-                    }), batch: b, track: addValue, update: updateValue)
+                    }), batch: b, track: addValue, update: updateValue, active: activeStep == step.id,
+                activate: { activeStep = step.id })
             Menu("Step options", systemImage: "ellipsis") {
                 Button("Move Up") { moveStep(step.id, -1) }.help("Move this step earlier")
                 Button("Move Down") { moveStep(step.id, 1) }.help("Move this step later")
@@ -565,6 +571,9 @@ struct StepEditor: View {
     let batch: Batch
     let track: (TrackedValue) -> TrackedValue
     let update: (TrackedValue) -> Void
+    /// Only the step being edited shows its tools; building every step's menus made tab switches slow.
+    var active = true
+    var activate: () -> Void = {}
     @State private var session = StepSession()
     @State private var naming: (value: TrackedValue, range: NSRange, phrase: String)?
     @State private var notice: String?
@@ -619,7 +628,7 @@ struct StepEditor: View {
                         session.replace(value, item: item, existing: edit)
                     }, cancel: { session.editing = nil }
                 ).id(edit.id)
-            } else {
+            } else if active {
                 HStack {
                     Menu("Insert ingredient") {
                         ForEach(batch.ingredients) { item in
@@ -674,6 +683,7 @@ struct StepEditor: View {
                 ).id(q)
             }
         }.onChange(of: session.query) { _, _ in dismissed = nil }
+            .onAppear { session.focused = activate }
     }
 }
 

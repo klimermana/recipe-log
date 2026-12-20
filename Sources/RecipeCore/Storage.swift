@@ -38,6 +38,9 @@ public typealias Record = LibraryV1.Record
 @MainActor public final class Library {
     public let container: ModelContainer
     private var context: ModelContext { container.mainContext }
+    /// Ingredient notes live in a JSON file beside the store, so the SwiftData schema is unchanged.
+    private let notesURL: URL?
+    private var memoryNotes = IngredientNotebook()
     public init(memory: Bool = false, url: URL? = nil) throws {
         let schema = Schema(versionedSchema: LibraryV1.self)
         let config =
@@ -45,7 +48,24 @@ public typealias Record = LibraryV1.Record
             ?? ModelConfiguration(
                 "RecipeLog", schema: schema, isStoredInMemoryOnly: memory, cloudKitDatabase: .none)
         container = try ModelContainer(for: schema, configurations: [config])
+        notesURL =
+            config.isStoredInMemoryOnly
+            ? nil
+            : config.url.deletingLastPathComponent().appendingPathComponent(
+                config.url.lastPathComponent + "-ingredient-notes.json")
         context.autosaveEnabled = false
+    }
+    public func ingredientNotes() throws -> IngredientNotebook {
+        guard let notesURL else { return memoryNotes }
+        guard FileManager.default.fileExists(atPath: notesURL.path) else { return IngredientNotebook() }
+        return try JSONDecoder().decode(IngredientNotebook.self, from: Data(contentsOf: notesURL))
+    }
+    public func save(_ notebook: IngredientNotebook) throws {
+        guard let notesURL else {
+            memoryNotes = notebook
+            return
+        }
+        try JSONEncoder().encode(notebook).write(to: notesURL, options: .atomic)
     }
     public func records() throws -> [Record] {
         try context.fetch(FetchDescriptor<Record>(sortBy: [SortDescriptor(\.last, order: .reverse)]))
@@ -67,6 +87,7 @@ public typealias Record = LibraryV1.Record
             try r.update(recipe)
             return r
         }
+        if let notes = backup.ingredients { try save(IngredientNotebook(notes)) }
         for r in try records() { context.delete(r) }
         for r in replacements { context.insert(r) }
         try commit()
@@ -76,5 +97,39 @@ public typealias Record = LibraryV1.Record
             context.rollback()
             throw error
         }
+    }
+}
+
+/// Notes about an ingredient across all recipes: brands to use or avoid and anything else worth
+/// remembering. Each field holds bullets, one per line.
+public struct IngredientNote: Codable, Equatable, Sendable, Identifiable {
+    public var name: String
+    public var notes = "", use = "", avoid = ""
+    public var id: String { IngredientNotebook.key(name) }
+    public init(_ name: String) { self.name = name }
+    enum CodingKeys: CodingKey { case name, notes, use, avoid }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try c.decode(String.self, forKey: .name)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        use = try c.decodeIfPresent(String.self, forKey: .use) ?? ""
+        avoid = try c.decodeIfPresent(String.self, forKey: .avoid) ?? ""
+    }
+    public var isEmpty: Bool { [notes, use, avoid].allSatisfy { Bullets.items($0).isEmpty } }
+}
+
+/// Ingredient notes keyed by name, ignoring case and surrounding spaces.
+public struct IngredientNotebook: Codable, Equatable, Sendable {
+    public private(set) var notes = [String: IngredientNote]()
+    public init(_ list: [IngredientNote] = []) { for note in list { self[note.name] = note } }
+    public static func key(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+    public subscript(name: String) -> IngredientNote? {
+        get { notes[Self.key(name)] }
+        set { notes[Self.key(name)] = newValue.flatMap { $0.isEmpty ? nil : $0 } }
+    }
+    public var sorted: [IngredientNote] {
+        notes.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 }

@@ -66,6 +66,12 @@ final class IngredientAttachment: NSTextAttachment {
 
 @MainActor final class MethodView: NSTextView {
     var edit: ((String, NSRange) -> Void)?
+    var focused: (() -> Void)?
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { focused?() }
+        return accepted
+    }
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let local = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
@@ -114,6 +120,7 @@ struct PortionEdit: Identifiable {
 
 @Observable @MainActor final class StepSession {
     @ObservationIgnored weak var view: NSTextView?
+    @ObservationIgnored var focused: (() -> Void)?
     var query: String?
     var editing: PortionEdit?
     func replace(_ portion: Portion?, item: Ingredient?, existing: PortionEdit? = nil) {
@@ -194,10 +201,14 @@ struct MethodText: NSViewRepresentable {
         var model: String?
         var items = [Ingredient]()
         var values = [TrackedValue]()
+        // SwiftUI measures a view many times per layout; text height only changes with text or width.
+        var revision = 0
+        var measured: (width: CGFloat, revision: Int, height: CGFloat)?
         init(_ owner: MethodText) { self.owner = owner }
         func textDidChange(_ notification: Notification) {
             guard !updating, let view = notification.object as? MethodView else { return }
             let value = MethodView.stored(view.attributedString())
+            revision += 1
             model = value
             owner.text = value
             owner.session.editing = nil
@@ -236,6 +247,7 @@ struct MethodText: NSViewRepresentable {
             session?.query = nil
             session?.editing = PortionEdit(token: token, range: range)
         }
+        view.focused = { [weak session] in session?.focused?() }
         session.view = view
         return view
     }
@@ -271,15 +283,22 @@ struct MethodText: NSViewRepresentable {
             text: value.string, selection: NSRange(location: min(caret, value.length), length: 0))
         view.setSelectedRange(NSRange(location: NSMaxRange(safe.replacement), length: 0))
         view.typingAttributes = Self.style
+        coordinator.revision += 1
         coordinator.model = text
         coordinator.items = batch.ingredients
         coordinator.values = batch.values
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite, width > 16 else { return nil }
+        let coordinator = context.coordinator
+        if let last = coordinator.measured, last.width == width, last.revision == coordinator.revision {
+            return CGSize(width: width, height: last.height)
+        }
         let bounds = nsView.attributedString().boundingRect(
             with: NSSize(width: width - 16, height: CGFloat.greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading])
-        return CGSize(width: width, height: max(42, ceil(bounds.height) + 22))
+        let height = max(42, ceil(bounds.height) + 22)
+        coordinator.measured = (width, coordinator.revision, height)
+        return CGSize(width: width, height: height)
     }
 }

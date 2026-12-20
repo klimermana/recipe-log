@@ -18,7 +18,7 @@ Quit any running copy before opening a rebuilt app. If an older build hangs on l
 
 1. Press ⌘N, name the recipe and enter its yield, for example 2 jars. Enter a quantity, pick a unit, and add the ingredient and preparation. Choose No unit for counts or an amount like “to taste.” Changing the unit does not convert the quantity. Existing units outside the list remain visible. Tab through a row and press Return in Prep to add another.
 2. Choose **Method**. In a step, type `Heat @oil` and choose an ingredient. Click the green ingredient amount to change its share. Enter a fraction such as `1/3`, choose a preset, or use Rest to assign the unused portion. For example, ⅔ of 150 ml shows **⅔ · 100 ml peanut oil** in the editor. The share scales with the batch. Choose Remove link to delete a duplicate occurrence.
-3. Switch the toolbar to **Read** and open **Notes** for cooking notes, ideas for next time and dated tastings. Notes are bullet points: press Return for the next one, and empty bullets are dropped when you move on. Notes are written in Read mode, so you can take them while cooking; Edit mode has only **Ingredients** and **Method**. Use **Add Tasting** as the batch ages. Notes written before bullets show one bullet per line.
+3. Turn off **Edit** in the toolbar (⌘E) and open **Notes** for cooking notes, ideas for next time and dated tastings. Notes are bullet points: press Return for the next one, and empty bullets are dropped when you move on. Notes are written in Read mode, so you can take them while cooking; Edit mode has only **Ingredients** and **Method**. Use **Add Tasting** as the batch ages. Notes written before bullets show one bullet per line.
 4. Use ⇧⌘N to start a new batch from the batch you are viewing, the newest by default. To go back to an older version, select it first. Use ⇧⌘C to compare any pair.
 5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate batch. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
 
@@ -44,6 +44,18 @@ Key settings such as oil temperature or steep time often matter as much as quant
 
 Each value has a kind: temperature (°F or °C), time (sec, min or hr), amount with any unit, or text such as “until fragrant”. Tracked times in Read mode start timers like any other duration. Scaling leaves tracked values unchanged. Compare, History and the batch list show changed values, for example `Oil temperature: 250°F → 275°F`.
 
+## Names and pictures
+
+Click the recipe name or the batch title to rename it in Read or Edit mode, or right-click a recipe or batch in the sidebar and choose **Rename**. The **Batch** menu has **Rename Recipe** and **Rename Batch** too.
+
+Click the picture beside the recipe name to choose one, or drop an image file on it. Right-click to remove it. Recipe Log stores a small copy (at most 320 pixels) in the recipe, so backups include it. A recipe without a picture shows the chili illustration.
+
+## Ingredient notes
+
+Click **ⓘ** beside an ingredient in Read mode to note brands to use, brands to avoid and anything else about it. Notes belong to the ingredient name, so every recipe using that name shares them; the marker is filled when notes exist and hovering shows a summary. In Edit mode, choose **Ingredient Notes…** in an ingredient's **…** menu. **Ingredients** at the bottom of the sidebar (⇧⌘I) lists every ingredient you use and the recipes using each. Type a new name in its search field and press Return to start notes for an ingredient you have not cooked with yet.
+
+Ingredient notes are saved in `RecipeLog.store-ingredient-notes.json` beside the library store and are included in exports. Restoring an older backup without them keeps your current notes.
+
 ## Components made from other recipes
 
 Make a separate recipe for anything you cook on its own or use in several dishes, such as a chicken broth or a chili crisp. Keep parts that only belong to one dish, such as a ramen tare, as an ingredient group in that dish.
@@ -56,7 +68,7 @@ A component batch's **Notes** tab lists **Used in**: the dish batches that used 
 
 In ingredient and method `@` suggestions, press ↓ to highlight the first result or ↑ to start at the last. Use either arrow to move, Return to accept, or Escape to dismiss without changing the text. Tab keeps moving between fields.
 
-Use ⌘F to search, ⌘Z and ⇧⌘Z for undo and redo, and ⌘P to print with or without notes.
+Use ⌘F to search, ⌘E to switch between Read and Edit, ⇧⌘I for ingredient notes, ⌘Z and ⇧⌘Z for undo and redo, and ⌘P to print with or without notes.
 
 ## Cooking timers
 

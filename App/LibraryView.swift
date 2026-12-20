@@ -46,11 +46,22 @@ struct LibraryView: View {
                                 "\(r.count) \(r.count==1 ? "batch" : "batches") · \(r.last.formatted(date:.abbreviated,time:.omitted))"
                             ).font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 5).tag(r.key)
+                            .contextMenu {
+                                Button("Rename Recipe") {
+                                    if j.recipe.id != r.key { j.open(r) }
+                                    j.renaming = .recipe
+                                }.help("Edit this recipe's name")
+                            }
                     }
                 }
-                Button("New Recipe", systemImage: "plus") { j.open(nil) }.help("Start a new recipe (⌘N)")
-                    .disabled(j.library == nil).padding(
-                        .bottom, 12)
+                HStack {
+                    Button("New Recipe", systemImage: "plus") { j.open(nil) }.help("Start a new recipe (⌘N)")
+                        .disabled(j.library == nil)
+                    Button("Ingredients", systemImage: "carrot") {
+                        j.noteFor = nil
+                        j.panel = .ingredients
+                    }.help("Notes about ingredients: brands to use or avoid (⇧⌘I)").disabled(j.library == nil)
+                }.padding(.bottom, 12)
             }.navigationSplitViewColumnWidth(min: 190, ideal: 230)
         } content: {
             if j.active {
@@ -80,6 +91,10 @@ struct LibraryView: View {
                                 }
                             }.padding(.vertical, 6).tag(batch.id)
                                 .contextMenu {
+                                    Button("Rename Batch") {
+                                        j.selected = batch.id
+                                        j.renaming = .batch
+                                    }.help("Edit this batch's title")
                                     Button("New Batch from This") { j.duplicate(batch) }.help(
                                         "Copy this batch into a new batch")
                                     Divider()
@@ -114,12 +129,10 @@ struct LibraryView: View {
                             .help("View changes and tastings over time")
                         Button("Scale", systemImage: "scalemass") { j.panel = .scale }.help(
                             "Preview a different yield or multiplier")
-                        // A fixed control: changing a toolbar item's label or image rebuilds the AppKit toolbar.
-                        Picker("Mode", selection: $j.edit) {
-                            Label("Read", systemImage: "book").tag(false)
-                            Label("Edit", systemImage: "pencil").tag(true)
-                        }.pickerStyle(.segmented).help(
-                            "Read to cook and take notes. Edit to change ingredients and method.")
+                        // A fixed label: changing a toolbar item's label or image rebuilds the AppKit toolbar.
+                        Toggle(isOn: $j.edit) { Label("Edit", systemImage: "pencil") }
+                            .toggleStyle(.button).help(
+                                "Edit ingredients and method (⌘E). Turn off to read, cook and take notes.")
                         Menu("More", systemImage: "ellipsis.circle") {
                             Button(j.recipe.archived ? "Unarchive Recipe" : "Archive Recipe") {
                                 j.snapshot()
@@ -184,6 +197,7 @@ struct LibraryView: View {
             case .scale: ScaleView(j: j)
             case .compare: CompareView(j: j)
             case .history: HistorySheet(j: j)
+            case .ingredients: IngredientNotesPanel(j: j)
             }
         }
     }

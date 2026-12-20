@@ -12,6 +12,10 @@ struct CookbookColors {
     var paprika: Color {
         dark ? Color(red: 1, green: 0.58, blue: 0.43) : Color(red: 0.69, green: 0.21, blue: 0.11)
     }
+    /// The manila folder behind the page; the selected tab is cut from the page itself.
+    var tray: Color {
+        dark ? Color(red: 0.2, green: 0.18, blue: 0.15) : Color(red: 0.91, green: 0.86, blue: 0.75)
+    }
     var herb: Color {
         dark ? Color(red: 0.69, green: 0.79, blue: 0.53) : Color(red: 0.28, green: 0.39, blue: 0.16)
     }

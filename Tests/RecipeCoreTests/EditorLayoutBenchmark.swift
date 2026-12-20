@@ -50,11 +50,11 @@ func groupedRecipe() -> Recipe {
     for page in Editor.Page.allCases {
         for edit in [false, true] {
             journal.edit = edit
+            journal.page = page
             let view = NSHostingView(
                 rootView: AnyView(
                     Editor(
-                        j: journal, b: Binding(get: { journal.batch }, set: { journal.batch = $0 }),
-                        page: page
+                        j: journal, b: Binding(get: { journal.batch }, set: { journal.batch = $0 })
                     ).environment(board)))
             view.frame = NSRect(x: 0, y: 0, width: 1100, height: 800)
             let mode = edit ? "Edit" : "Read"
@@ -112,5 +112,12 @@ func groupedRecipe() -> Recipe {
         worst = max(worst, settle("Window toggle \(n) to \(journal.edit ? "Edit" : "Read")"))
     }
     window.close()
+    journal.edit = true
+    journal.page = .ingredients
+    _ = settle("Edit, Ingredients")
+    for n in 1...4 {
+        journal.page = journal.page == .ingredients ? .method : .ingredients
+        worst = max(worst, settle("Edit tab switch \(n) to \(journal.page.rawValue)"))
+    }
     #expect(worst < 300)
 }
