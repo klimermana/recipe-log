@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Listing drawings no longer touches the library. Sidebar summaries skip detailed method rendering.
 - Debounce notebook writes and cancel quitting when pending changes cannot be saved.
 - Validate method references directly so bracketed ingredient labels import correctly.
 - Preserve unchanged CLI step identities, show scaled component changes and prevent navigation to a different batch after deletion. Compare uses the History baseline. Unfiltered methods show all steps when group tabs disappear.

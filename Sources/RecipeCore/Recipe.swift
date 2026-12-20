@@ -264,10 +264,10 @@ extension Ingredient {
 }
 
 extension Recipe {
-    /// Applies sentence case to every batch's ingredients. Returns whether anything changed.
-    @discardableResult public mutating func normalizeIngredientCase() -> Bool {
+    /// Applies sentence case to one batch or the entire recipe. Returns whether anything changed.
+    @discardableResult public mutating func normalizeIngredientCase(in batchID: UUID? = nil) -> Bool {
         var changed = false
-        for b in batches.indices {
+        for b in batches.indices where batchID == nil || batches[b].id == batchID {
             let normalized = batches[b].ingredients.map(\.normalizedCase)
             if normalized != batches[b].ingredients {
                 batches[b].ingredients = normalized

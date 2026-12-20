@@ -41,7 +41,7 @@ enum Panel: String, Identifiable {
     enum Rename { case recipe, batch }
     weak var undo: UndoManager?
     private var loading = false
-    private var pending: Task<Void, Never>?
+    private(set) var pending: Task<Void, Never>?
     private var dirty = false
     private var notesDirty = false
     private(set) var reloadPending = false
@@ -75,7 +75,7 @@ enum Panel: String, Identifiable {
     func recase() {
         guard hasOpenRecipe else { return }
         var next = recipe
-        if next.normalizeIngredientCase() { recipe = next }
+        if next.normalizeIngredientCase(in: selected) { recipe = next }
     }
     // Autosave can run mid-word. Only commit a name to suggestions after editing.
     func rememberIngredient(_ value: String) {
@@ -87,9 +87,11 @@ enum Panel: String, Identifiable {
     func schedule(recipeChanged: Bool = true) {
         if recipeChanged { dirty = true }
         pending?.cancel()
+        let deadline = ContinuousClock.now + .milliseconds(450)
         pending = Task { [weak self] in
             do {
-                try await Task.sleep(for: .milliseconds(450))
+                try await Task.sleep(until: deadline, clock: .continuous)
+                try Task.checkCancellation()
                 self?.flush()
             } catch {}
         }

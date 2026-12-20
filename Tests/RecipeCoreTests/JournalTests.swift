@@ -12,11 +12,9 @@ import Testing
     journal.undo = undo
     journal.batch.next = "Toast the spices"
     let original = try #require(journal.current)
-    // The release benchmark also runs on the main actor and can delay the save task.
-    let timeout = ContinuousClock.now + .seconds(8)
-    while try original.load().latest.next != "Toast the spices", ContinuousClock.now < timeout {
-        try await Task.sleep(for: .milliseconds(50))
-    }
+    // Await the actual debounce task even when layout benchmarks occupy the main actor.
+    let pending = try #require(journal.pending)
+    await pending.value
     #expect(try original.load().latest.next == "Toast the spices")
     journal.duplicate(factor: 2)
     #expect(journal.batch.ingredients.first?.amount == "300")

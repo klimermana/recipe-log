@@ -320,3 +320,17 @@ func chili() -> Recipe {
     copy.values[0].unit = "°C"
     #expect(Comparison(original, copy).details.compactMap(\.difference).isEmpty)
 }
+
+@Test func sidebarSummariesMatchFullComparisons() {
+    let original = groupedRecipe().latest
+    var edited = original
+    edited.steps.insert(Step(), at: 0)
+    var moved = original
+    moved.steps.swapAt(0, 1)
+    var changed = original
+    changed.steps[0].text = "Simmer."
+    changed.ingredients[1].amount = "9"
+    for next in [original, edited, moved, changed, original.scaled(2)] {
+        #expect(Comparison.summary(from: original, to: next) == Comparison(original, next).summary)
+    }
+}

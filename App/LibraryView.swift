@@ -69,6 +69,7 @@ struct LibraryView: View {
                         get: { journal.selected },
                         set: { id in
                             if let id {
+                                journal.recase()
                                 journal.selected = id
                                 journal.isEditing = journal.batch.isBlank
                             }
@@ -79,8 +80,7 @@ struct LibraryView: View {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(batch.label).fontWeight(.medium)
                                 if let base = journal.recipe.base(of: batch) {
-                                    let summary = Comparison(base, batch, names: journal.components.names)
-                                        .summary
+                                    let summary = Comparison.summary(from: base, to: batch)
                                     if !summary.isEmpty {
                                         Text(summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                                             .help("Changed since #\(base.number)")
@@ -92,6 +92,7 @@ struct LibraryView: View {
                             }.padding(.vertical, 6).tag(batch.id)
                                 .contextMenu {
                                     Button("Rename Batch") {
+                                        journal.recase()
                                         journal.selected = batch.id
                                         journal.renaming = .batch
                                     }.help("Edit this batch's title")

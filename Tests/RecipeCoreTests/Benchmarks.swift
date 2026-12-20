@@ -64,5 +64,10 @@ import Testing
         r.duplicate()
         return r.batches.count
     }
+    var long = base
+    long.steps = (1...150).map { Step("Step \($0) with [1].") }
+    var edited = long
+    edited.steps[10].text = "Stir [1]."
+    measure("Sidebar 150 steps", 50) { _ in Comparison.summary(from: long, to: edited).count }
     measure("Compare", 50) { _ in Comparison(base, scaled).changes.count }
 }

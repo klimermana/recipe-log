@@ -59,9 +59,12 @@ import RecipeCore
         let dryRun = args.contains("--dry-run")
         args.removeAll { $0 == "--dry-run" }
         guard let command = args.first else { throw Failure.usage }
+        if args == ["art", "--list"] {
+            return RecipeArt.allCases.map { "\($0.rawValue)\t\($0.title)" }.joined(separator: "\n")
+        }
         let library = try Library(url: store)
         let records = try library.records()
-        let recipes = try records.map { try $0.load() }
+        func recipes() throws -> [Recipe] { try records.map { try $0.load() } }
         func find(_ query: String) throws -> Record {
             let exact = records.filter {
                 $0.key.uuidString.caseInsensitiveCompare(query) == .orderedSame
@@ -95,7 +98,7 @@ import RecipeCore
         switch (command, args.count) {
         case ("list", 1):
             return try json(
-                zip(records, recipes).map {
+                zip(records, recipes()).map {
                     ListEntry(id: $0.key.uuidString, name: $0.name, batches: $1.batches.map(\.number))
                 })
         case ("show", 2), ("show", 3):
@@ -108,16 +111,14 @@ import RecipeCore
             return try json(batch)
         case ("create", 2):
             let spec = try JSONDecoder().decode(RecipeSpec.self, from: read(args[1]))
-            let recipe = try spec.build(library: recipes)
+            let recipe = try spec.build(library: recipes())
             return try save(recipe, nil, batch: recipe.latest.id)
         case ("add-batch", 3):
             let record = try find(args[1])
             let spec = try JSONDecoder().decode(BatchSpec.self, from: read(args[2]))
             var recipe = try record.load()
-            try spec.append(to: &recipe, library: recipes)
+            try spec.append(to: &recipe, library: recipes())
             return try save(recipe, record, batch: recipe.latest.id)
-        case ("art", 2) where args[1] == "--list":
-            return RecipeArt.allCases.map { "\($0.rawValue)\t\($0.title)" }.joined(separator: "\n")
         case ("art", 3):
             let record = try find(args[1])
             var recipe = try record.load()

@@ -221,3 +221,11 @@ private let ramen = """
         try RecipeCLI.run(store + ["picture", "Stock", folder.appendingPathComponent("missing.png").path])
     }
 }
+
+@Test @MainActor func listingDrawingsRequiresNoLibrary() throws {
+    let (url, cleanup) = try temporaryStore()
+    defer { cleanup() }
+    let output = try RecipeCLI.run(["--store", url.path, "art", "--list"])
+    #expect(output.contains("bowl"))
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}

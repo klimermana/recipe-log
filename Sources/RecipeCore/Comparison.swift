@@ -56,6 +56,17 @@ public struct Comparison: Sendable {
     }
     /// Pass component recipe names so a row relinked to another recipe reads clearly.
     public init(_ a: Batch, _ b: Batch, names: [UUID: String] = [:]) {
+        self.init(a, b, names: names, summaryOnly: false)
+    }
+    public static func summary(from a: Batch, to b: Batch) -> String {
+        Comparison(a, b, names: [:], summaryOnly: true).summary
+    }
+    private init(_ a: Batch, _ b: Batch, names: [UUID: String], summaryOnly: Bool) {
+        if a.ingredients == b.ingredients && a.values == b.values && a.steps == b.steps
+            && a.yieldUnit == b.yieldUnit && a.yieldAmount == b.yieldAmount
+        {
+            return
+        }
         let old = Dictionary(uniqueKeysWithValues: a.ingredients.map { ($0.id, $0) })
         let new = Dictionary(uniqueKeysWithValues: b.ingredients.map { ($0.id, $0) })
         let ratios = a.ingredients.compactMap { item -> Double? in
@@ -163,6 +174,17 @@ public struct Comparison: Sendable {
             }
         }
         changed = changed.filter { !$0.isEmpty }
+        if summaryOnly {
+            if a.steps != b.steps {
+                let existing = Set(a.steps.map(\.id)).intersection(b.steps.map(\.id))
+                let relevant = { (step: Step) in
+                    existing.contains(step.id)
+                        || !step.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                }
+                if a.steps.filter(relevant) != b.steps.filter(relevant) { changed.append("Method") }
+            }
+            return
+        }
         let steps = Self.steps(a, b)
         if !steps.isEmpty { changed.append("Method") }
         details += steps
@@ -171,6 +193,7 @@ public struct Comparison: Sendable {
     // Steps keep their IDs across batches, so an inserted step leaves the others unchanged. A step
     // counts as moved only when it falls outside the longest run kept in the same relative order.
     static func steps(_ a: Batch, _ b: Batch) -> [BatchChange] {
+        guard a.steps != b.steps else { return [] }
         let before = Dictionary(a.steps.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { x, _ in x })
         let after = Set(b.steps.map(\.id))
         let kept = inOrder(
@@ -206,6 +229,7 @@ public struct Comparison: Sendable {
     }
 
     static func inOrder(_ x: [UUID], _ y: [UUID]) -> Set<UUID> {
+        if x == y { return Set(x) }
         var table = Array(repeating: Array(repeating: 0, count: y.count + 1), count: x.count + 1)
         for i in stride(from: x.count - 1, through: 0, by: -1) {
             for j in stride(from: y.count - 1, through: 0, by: -1) {
