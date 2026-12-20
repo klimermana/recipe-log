@@ -44,4 +44,10 @@ The RecipeLogUI scheme covers creation, cooking mode, comparison and ingredient 
 7. Timers: start a duration from a method step, pause, add a minute, let one finish.
 8. Rename from the header and the sidebar, choose a drawing, set and remove a recipe photo, and add ingredient notes
    from ⓘ and the Ingredients panel.
-9. Export, then restore the library into a fresh store.
+9. In an isolated test store, export, restore, then recover one recipe. Check that copies preserve batch history.
+10. In Cook, use checkboxes, select a step, start a timer and switch recipes. Return through the timer strip.
+    Check that leaving Cook releases the display sleep assertion. Verify the visual alert with sound off.
+11. With VoiceOver, check chip descriptions, keyboard focus through rows and after deletion, and selection
+    with Space. Move selected rows with Command-Option-Up or Down. Review contrast in both appearances.
+12. Check the recipe issues menu with missing links, a partially allocated ingredient and an unused value.
+    Verify navigation to each target. Confirm the earlier batch banner starts a copy.

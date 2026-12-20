@@ -73,4 +73,3 @@ In Read mode, choose Cook above the recipe to enlarge the instructions. Check in
 The triangle menu lists issues such as unused tracked values, invalid references, incomplete portions, quantities that stay unchanged during scaling and missing components. Select an issue to open the corresponding editor. A missing component batch must be explicitly replaced or unlinked.
 
 Use Space on a focused ingredient row to select it, then ⌘⌥↑ or ⌘⌥↓ to move selected ingredients within their groups. When editing an older batch, Start New Batch From Here copies that batch. Compare shows percentages for amounts with matching units and absolute differences for numeric times and temperatures in the same unit.
-
