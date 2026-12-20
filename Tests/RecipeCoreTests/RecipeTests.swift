@@ -308,3 +308,15 @@ func chili() -> Recipe {
     #expect(chosen.drawing == .bowl)
     #expect(RecipeArt.of(name: "Jalapeño poppers") == .chili)
 }
+
+@Test func comparisonMeasuresOnlyCompatibleQuantities() {
+    var original = chili().latest
+    original.values = [TrackedValue(4, "Oil", kind: .temperature, "250", "°F")]
+    var copy = original
+    copy.ingredients[0].amount = "180"
+    copy.values[0].value = "265"
+    #expect(Comparison(original, copy).details.compactMap(\.difference) == ["+20%", "+15°F"])
+    copy.ingredients[0].unit = "cups"
+    copy.values[0].unit = "°C"
+    #expect(Comparison(original, copy).details.compactMap(\.difference).isEmpty)
+}

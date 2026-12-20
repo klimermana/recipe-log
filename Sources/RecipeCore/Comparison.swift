@@ -1,8 +1,49 @@
 import Foundation
 
+public struct BatchChange: Sendable {
+    public enum Subject: Hashable, Sendable {
+        case ingredient(Int)
+        case component(Int)
+        case yield
+        case tracked(Int)
+        case step(UUID)
+    }
+    public enum Action: Sendable { case addition, removal, edit, move }
+    public let subject: Subject
+    public let action: Action
+    public let name: String
+    public let before: String?
+    public let after: String?
+    public let difference: String?
+    public let description: String
+    init(
+        _ subject: Subject, _ name: String, _ description: String, action: Action = .edit,
+        before: String? = nil, after: String? = nil, difference: String? = nil
+    ) {
+        self.subject = subject
+        self.action = action
+        self.name = name
+        self.before = before
+        self.after = after
+        self.difference = difference
+        self.description = description
+    }
+    static func delta(_ old: String, _ new: String, unit: String, percent: Bool) -> String? {
+        guard let a = Amount.parse(old), let b = Amount.parse(new), a != b else { return nil }
+        let sign = b > a ? "+" : "−"
+        if percent && a > 0 {
+            return sign
+                + String(format: "%.1f", abs(b - a) / a * 100).replacingOccurrences(
+                    of: ".0$", with: "", options: .regularExpression) + "%"
+        }
+        return sign + Amount.show(abs(b - a)) + (unit.hasPrefix("°") ? "" : " ") + unit
+    }
+}
+
 public struct Comparison: Sendable {
     public var factor: Double?
-    public var changes = [String]()
+    public private(set) var details = [BatchChange]()
+    public var changes: [String] { details.map(\.description) }
     /// Names of changed ingredients, then "Yield" and "Method" when those changed.
     public var changed = [String]()
     /// A short line for lists: changed names only, so it never needs generated prose.
@@ -41,93 +82,124 @@ public struct Comparison: Sendable {
             ]
             .filter { !$0.isEmpty }.joined(separator: ", ")
         }
-        for i in a.ingredients {
-            guard let j = new[i.id] else {
-                changes.append("− " + description(i))
-                changed.append(i.name)
+        for item in a.ingredients {
+            guard let next = new[item.id] else {
+                details.append(
+                    BatchChange(.ingredient(item.id), item.name, "− " + description(item), action: .removal))
+                changed.append(item.name)
                 continue
             }
-            var rest = i
-            if let from = i.component, let to = j.component, from != to {
-                // A different component batch is a change even in a scaled copy.
-                let number = { (link: ComponentLink) in link.number.map { "#\($0)" } ?? "?" }
-                if from.recipe == to.recipe {
-                    changes.append(j.name + ": batch " + number(from) + " → " + number(to))
-                } else {
-                    let name = { (link: ComponentLink) in names[link.recipe] ?? "another recipe" }
-                    changes.append(
-                        j.name + ": " + name(from) + " " + number(from) + " → " + name(to) + " " + number(to))
+            var rest = item
+            if item.component != next.component {
+                func label(_ link: ComponentLink) -> String {
+                    let number = link.number.map { "#" + String($0) } ?? "?"
+                    if item.component?.recipe == next.component?.recipe { return number }
+                    return (names[link.recipe] ?? "another recipe") + " " + number
                 }
-                rest.component = to
-            } else if i.component != j.component {
-                if let link = j.component {
-                    changes.append(
-                        j.name + ": linked to " + (names[link.recipe] ?? "another recipe")
-                            + (link.number.map { " #" + String($0) } ?? ""))
-                } else {
-                    changes.append(j.name + ": unlinked")
+                let from = item.component.map(label)
+                let to = next.component.map(label)
+                let message: String
+                switch (from, to) {
+                case (let old?, let new?):
+                    message =
+                        (item.component?.recipe == next.component?.recipe ? "batch " : "") + old + " → " + new
+                case (nil, let new?): message = "linked to " + new
+                default: message = "unlinked"
                 }
-                rest.component = j.component
+                details.append(
+                    BatchChange(
+                        .component(item.id), next.name, next.name + ": " + message, before: from, after: to))
+                rest.component = next.component
             }
-            if rest != j && factor == nil { changes.append(description(i) + " → " + description(j)) }
-            if i != j && (factor == nil || i.component != j.component) { changed.append(j.name) }
+            if rest != next && factor == nil {
+                let delta =
+                    item.unit == next.unit
+                    ? BatchChange.delta(item.amount, next.amount, unit: item.unit, percent: true) : nil
+                details.append(
+                    BatchChange(
+                        .ingredient(item.id), next.name, description(item) + " → " + description(next),
+                        before: description(item), after: description(next), difference: delta))
+            }
+            if item != next && (factor == nil || item.component != next.component) {
+                changed.append(next.name)
+            }
         }
-        for j in b.ingredients where old[j.id] == nil {
-            changes.append("+ " + description(j))
-            changed.append(j.name)
+        for item in b.ingredients where old[item.id] == nil {
+            details.append(
+                BatchChange(.ingredient(item.id), item.name, "+ " + description(item), action: .addition))
+            changed.append(item.name)
         }
-        changed = changed.filter { !$0.isEmpty }
         if a.yieldAmount != b.yieldAmount || a.yieldUnit != b.yieldUnit {
-            changes.append("Yield: \(a.yieldAmount) \(a.yieldUnit) → \(b.yieldAmount) \(b.yieldUnit)")
+            let from = a.yieldAmount + " " + a.yieldUnit
+            let to = b.yieldAmount + " " + b.yieldUnit
+            details.append(
+                BatchChange(.yield, "Yield", "Yield: " + from + " → " + to, before: from, after: to))
             changed.append("Yield")
         }
         let before = Dictionary(a.values.map { ($0.id, $0) }, uniquingKeysWith: { x, _ in x })
         let after = Set(b.values.map(\.id))
         for v in a.values where !after.contains(v.id) {
-            changes.append("− " + v.name + " " + v.label)
+            details.append(
+                BatchChange(.tracked(v.id), v.name, "− " + v.name + " " + v.label, action: .removal))
             changed.append(v.name)
         }
         for v in b.values {
             guard let old = before[v.id] else {
-                changes.append("+ " + v.name + " " + v.label)
+                details.append(
+                    BatchChange(.tracked(v.id), v.name, "+ " + v.name + " " + v.label, action: .addition))
                 changed.append(v.name)
                 continue
             }
             if old != v {
                 let name = old.name == v.name ? v.name : old.name + " → " + v.name
-                changes.append(name + ": " + old.label + " → " + v.label)
+                let delta =
+                    old.unit == v.unit && old.kind == v.kind
+                    ? BatchChange.delta(old.value, v.value, unit: v.unit, percent: v.kind == .amount) : nil
+                details.append(
+                    BatchChange(
+                        .tracked(v.id), name, name + ": " + old.label + " → " + v.label, before: old.label,
+                        after: v.label, difference: delta))
                 changed.append(v.name)
             }
         }
         changed = changed.filter { !$0.isEmpty }
         let steps = Self.steps(a, b)
         if !steps.isEmpty { changed.append("Method") }
-        changes += steps
+        details += steps
     }
 
     // Steps keep their IDs across batches, so an inserted step leaves the others unchanged. A step
     // counts as moved only when it falls outside the longest run kept in the same relative order.
-    static func steps(_ a: Batch, _ b: Batch) -> [String] {
+    static func steps(_ a: Batch, _ b: Batch) -> [BatchChange] {
         let before = Dictionary(a.steps.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { x, _ in x })
         let after = Set(b.steps.map(\.id))
         let kept = inOrder(
             a.steps.map(\.id).filter(after.contains), b.steps.map(\.id).filter { before[$0] != nil })
         func blank(_ s: Step) -> Bool { s.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        var lines = [String]()
+        var lines = [BatchChange]()
         for (n, step) in a.steps.enumerated() where !after.contains(step.id) && !blank(step) {
-            lines.append("− Step \(n + 1): " + a.render(step.text))
+            lines.append(
+                BatchChange(
+                    .step(step.id), "Method", "− Step \(n + 1): " + a.render(step.text), action: .removal))
         }
         for (n, step) in b.steps.enumerated() {
             guard let i = before[step.id] else {
-                if !blank(step) { lines.append("+ Step \(n + 1): " + b.render(step.text)) }
+                if !blank(step) {
+                    lines.append(
+                        BatchChange(
+                            .step(step.id), "Method", "+ Step \(n + 1): " + b.render(step.text),
+                            action: .addition))
+                }
                 continue
             }
             let moved = kept.contains(step.id) ? "" : " (moved from step \(i + 1))"
             if a.steps[i].text != step.text {
                 lines.append(
-                    "Step \(n + 1)\(moved): " + a.render(a.steps[i].text) + " → " + b.render(step.text))
+                    BatchChange(
+                        .step(step.id), "Method",
+                        "Step \(n + 1)\(moved): " + a.render(a.steps[i].text) + " → " + b.render(step.text)))
             } else if !moved.isEmpty {
-                lines.append("Step \(n + 1)" + moved)
+                lines.append(BatchChange(.step(step.id), "Method", "Step \(n + 1)" + moved, action: .move))
             }
         }
         return lines
