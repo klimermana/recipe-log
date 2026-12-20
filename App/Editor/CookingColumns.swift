@@ -20,13 +20,13 @@ struct CookingColumns: Layout {
         return (left, width - left - spacing)
     }
     /// Amount column, gaps and buttons, plus the widest word in any name, which cannot wrap.
-    static func ingredientMinimum(_ rows: [Ingredient]) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .bold)
+    static func ingredientMinimum(_ rows: [Ingredient], cooking: Bool = false) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: cooking ? 18 : NSFont.systemFontSize, weight: .bold)
         let widest =
             rows.lazy.flatMap { $0.name.split(whereSeparator: \.isWhitespace) }
             .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
         let badge: CGFloat = rows.contains { $0.component != nil } ? 64 : 0
-        return max(220, (78 + 8 + widest + 8 + badge + 30).rounded(.up))
+        return max(220, (78 + 8 + widest + 8 + badge + 30 + (cooking ? 28 : 0)).rounded(.up))
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard subviews.count == 2 else { return .zero }

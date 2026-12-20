@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Improve contrast for ingredient note icons and method warnings, and allow more room for cooking checkboxes.
 - Listing drawings no longer touches the library. Sidebar summaries skip detailed method rendering.
 - Debounce notebook writes and cancel quitting when pending changes cannot be saved.
 - Validate method references directly so bracketed ingredient labels import correctly.

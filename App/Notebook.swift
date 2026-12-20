@@ -189,7 +189,7 @@ struct IngredientNoteButton: View {
             open = true
         } label: {
             Image(systemName: note == nil ? "info.circle" : "info.circle.fill")
-                .foregroundStyle(note == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.tint))
+                .foregroundStyle(note == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
         }
         .buttonStyle(.borderless)
         .help(note.map(IngredientNoteButton.summary) ?? "Write notes about \(name): brands to use or avoid")

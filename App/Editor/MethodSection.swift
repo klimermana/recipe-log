@@ -140,7 +140,7 @@ extension Editor {
                 batch.steps.append(Step())
             }.help("Add another cooking instruction")
             ForEach(Array(batch.warnings.enumerated()), id: \.offset) { _, line in
-                Text(line).foregroundStyle(.orange)
+                Text(line).foregroundStyle(colors.paprika)
             }
         }
     }

@@ -13,7 +13,8 @@ struct LibraryView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             VStack(spacing: 10) {
-                TextField("Find recipes or ingredients", text: $journal.search).focused($searching)
+                TextField("Search library", text: $journal.search).help("Find recipes, ingredients and tags")
+                    .focused($searching)
                     .textFieldStyle(
                         .roundedBorder
                     ).padding(.horizontal, 10)

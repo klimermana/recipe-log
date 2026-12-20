@@ -76,12 +76,18 @@ struct Editor: View {
                 Spacer(minLength: 4)
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
+                if !journal.isEditing && shown != .notes {
+                    Toggle("Cook", systemImage: "frying.pan", isOn: $cookMode).toggleStyle(.button)
+                        .accessibilityIdentifier("cookMode")
+                        .help("Enlarge the recipe, check off ingredients and mark the current step")
+                        .padding(.bottom, 6)
+                }
                 healthMenu
                 TimerButton().fixedSize().padding(.bottom, 6)
             }.padding(.horizontal, 20).padding(.top, 10).background(colors.tray)
-            if !journal.isEditing && shown != .notes {
+            if cooking {
                 cookingControls.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 4).background(colors.paper)
             }
             ScrollViewReader { scroll in
                 ScrollView {
@@ -148,7 +154,7 @@ struct Editor: View {
     }
     // Read mode shows ingredients beside the method when there is room, so cooking needs no tab switch.
     func recipe(_ scroll: ScrollViewProxy) -> some View {
-        CookingColumns(leftMinimum: CookingColumns.ingredientMinimum(batch.ingredients)) {
+        CookingColumns(leftMinimum: CookingColumns.ingredientMinimum(batch.ingredients, cooking: cooking)) {
             VStack(alignment: .leading, spacing: 10) {
                 heading("Ingredients")
                 ingredients(scroll, editing: false)

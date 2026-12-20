@@ -29,7 +29,7 @@ builds `App/` as an executable target so tests can reach the views.
 
 ## Manual checks
 
-SwiftUI behaviour is not covered by the test suite. Before a release, on a throwaway recipe:
+The RecipeLogUI scheme covers creation, cooking mode, comparison and ingredient focus. Before a release, on a throwaway recipe:
 
 1. Switch Read ↔ Edit (⌘E) and between tabs: no spinning wheel. Widen and narrow the window across
    the point where the method column would drop below 300 pt: ingredients sit beside the method until

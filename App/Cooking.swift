@@ -66,9 +66,6 @@ extension Editor {
     var cooking: Bool { cookMode && !journal.isEditing && shown != .notes }
     var cookingControls: some View {
         HStack {
-            Toggle("Cook", systemImage: "frying.pan", isOn: $cookMode).toggleStyle(.button)
-                .accessibilityIdentifier("cookMode")
-                .help("Enlarge the recipe, check off ingredients and mark the current step")
             if cooking {
                 Toggle("Keep display awake", isOn: $preventSleep).help(
                     "Prevent idle display sleep while this cooking view is open")
@@ -77,7 +74,7 @@ extension Editor {
                     currentStep = nil
                 }.help("Clear this cooking checklist")
             }
-        }.onChange(of: cooking && preventSleep) { _, enabled in setAwake(enabled) }
+        }.onChange(of: cooking && preventSleep, initial: true) { _, enabled in setAwake(enabled) }
             .onDisappear { setAwake(false) }
     }
     func setAwake(_ enabled: Bool) {
