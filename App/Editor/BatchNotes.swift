@@ -71,7 +71,7 @@ extension Editor {
                     .foregroundStyle(
                         colors.herb)
             }
-            Rectangle().fill(colors.herb.opacity(0.28)).frame(height: 1)
+            Rectangle().fill(colors.herb.opacity(0.28)).frame(height: 1).layoutPriority(-1)
         }.padding(.top, 10)
     }
     func bullets(_ label: String, _ placeholder: String, text: Binding<String>) -> some View {

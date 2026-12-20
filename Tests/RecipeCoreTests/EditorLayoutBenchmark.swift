@@ -121,3 +121,18 @@ func groupedRecipe() -> Recipe {
     }
     #expect(worst < 300)
 }
+
+@Test @MainActor func ingredientsHeadingStaysOnOneLineAtMinimumColumnWidth() throws {
+    _ = NSApplication.shared
+    let journal = Journal(store: try Library(memory: true))
+    let batch = groupedRecipe().latest
+    let editor = Editor(journal: journal, batch: .constant(batch))
+    func height(at width: CGFloat) -> CGFloat {
+        NSHostingView(rootView: editor.heading("Ingredients").frame(width: width)).fittingSize.height
+    }
+    let singleLine = height(at: 500)
+    #expect(singleLine > 0)
+    for width in [CookingColumns().leftMinimum, 250, 280, 310] {
+        #expect(height(at: width) == singleLine)
+    }
+}
