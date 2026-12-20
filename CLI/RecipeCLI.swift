@@ -22,6 +22,11 @@ import RecipeCore
                                                  add a batch from a BatchSpec file
           method <recipe> <batch> <steps.txt> [--dry-run]
                                                  fill a blank method, one step per line
+          art --list                             the built-in drawings
+          art <recipe> <drawing|auto>            show a built-in drawing, removing any picture
+          picture <recipe> <image|none> [--dry-run]
+                                                 set a picture from PNG, JPEG, SVG or PDF; prints
+                                                 a preview of exactly what is stored
         <recipe> is a name or ID. A file argument of - reads standard input.
         """
 
@@ -30,12 +35,14 @@ import RecipeCore
         case notFound(String)
         case ambiguous(String)
         case noBatch(Int)
+        case unreadable(String)
         var errorDescription: String? {
             switch self {
             case .usage: RecipeCLI.usage
             case .notFound(let q): "No recipe matches \"\(q)\". Run list."
             case .ambiguous(let q): "More than one recipe matches \"\(q)\". Use its ID."
             case .noBatch(let n): "No batch #\(n). Run show to see the batch numbers."
+            case .unreadable(let path): "\(path) could not be read as a picture."
             }
         }
     }
@@ -109,6 +116,34 @@ import RecipeCore
             var recipe = try record.load()
             try spec.append(to: &recipe, library: recipes)
             return try save(recipe, record, batch: recipe.latest.id)
+        case ("art", 2) where args[1] == "--list":
+            return RecipeArt.allCases.map { "\($0.rawValue)\t\($0.title)" }.joined(separator: "\n")
+        case ("art", 3):
+            let record = try find(args[1])
+            var recipe = try record.load()
+            recipe.art = try RecipeArt.named(args[2])?.rawValue
+            recipe.picture = nil
+            let shown = recipe.drawing
+            return "Drawing: \(shown.rawValue) (\(shown.title))\n"
+                + (try save(recipe, record, batch: recipe.latest.id))
+        case ("picture", 3):
+            let record = try find(args[1])
+            var recipe = try record.load()
+            var preview = "Picture removed; showing the \(recipe.drawing.title) drawing."
+            if args[2] == "none" {
+                recipe.picture = nil
+            } else {
+                guard let data = PictureFile.thumbnail(URL(fileURLWithPath: args[2])) else {
+                    throw Failure.unreadable(args[2])
+                }
+                let png = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent(
+                    "recipe-picture-\(recipe.id).\(png ? "png" : "jpg")")
+                try data.write(to: file)
+                recipe.picture = data
+                preview = "Preview of the stored picture: \(file.path)"
+            }
+            return preview + "\n" + (try save(recipe, record, batch: recipe.latest.id))
         case ("method", 4):
             let record = try find(args[1])
             var recipe = try record.load()

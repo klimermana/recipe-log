@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import RecipeCore
 import Testing
@@ -145,4 +146,78 @@ private let ramen = """
     let fresh = try #require(try library.records().first)
     try library.save(changed, existing: fresh)
     #expect(try Library(url: url).records().first?.name == "Renamed")
+}
+
+@Test @MainActor func cliSetsBuiltInDrawingsAndPicturesFromSVG() throws {
+    let (url, cleanup) = try temporaryStore()
+    defer { cleanup() }
+    let store = ["--store", url.path]
+    let fishy = stock.replacingOccurrences(
+        of: #""name": "Chicken stock","#, with: #""name": "Stock", "art": "fish","#)
+    _ = try RecipeCLI.run(store + ["create", "-"], stdin: spec(fishy))
+    func stored() throws -> Recipe { try #require(try Library(url: url).records().first).load() }
+    #expect(try stored().drawing == .fish)
+    let badArt = stock.replacingOccurrences(
+        of: #""name": "Chicken stock","#, with: #""name": "Other", "art": "spoon","#)
+    #expect(throws: SpecError.unknownArt("spoon")) {
+        try RecipeCLI.run(store + ["create", "-"], stdin: spec(badArt))
+    }
+    #expect(try RecipeCLI.run(store + ["art", "--list"]).contains("taco\tTaco"))
+
+    let folder = url.deletingLastPathComponent()
+    let art = folder.appendingPathComponent("art.svg")
+    try
+        ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 84"><circle cx="58" cy="42" r="30" fill="#DB3D1F"/></svg>"##
+        .write(to: art, atomically: true, encoding: .utf8)
+    let out = try RecipeCLI.run(store + ["picture", "Stock", art.path])
+    let preview = try #require(out.split(separator: "\n").first?.split(separator: ": ").last.map(String.init))
+    #expect(preview.hasSuffix(".png") && FileManager.default.fileExists(atPath: preview))
+    defer { try? FileManager.default.removeItem(atPath: preview) }
+    let picture = try #require(try stored().picture)
+    let image = try #require(NSBitmapImageRep(data: picture))
+    #expect(picture.starts(with: [0x89, 0x50, 0x4E, 0x47]) && image.pixelsWide == 320 && image.hasAlpha)
+    #expect(try stored().art == "fish")
+
+    let opaque = folder.appendingPathComponent("opaque.svg")
+    try
+        ##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 116 84"><rect width="116" height="84" fill="#FCEDD1"/></svg>"##
+        .write(to: opaque, atomically: true, encoding: .utf8)
+    _ = try RecipeCLI.run(store + ["picture", "Stock", opaque.path])
+    #expect(try stored().picture?.starts(with: [0xFF, 0xD8]) == true)
+
+    // A transparent PDF and a transparent PNG keep their transparency and scale to 320 pixels.
+    let pdf = folder.appendingPathComponent("art.pdf")
+    var box = CGRect(x: 0, y: 0, width: 116, height: 84)
+    let page = try #require(CGContext(pdf as CFURL, mediaBox: &box, nil))
+    page.beginPDFPage(nil)
+    page.setFillColor(CGColor(red: 0.86, green: 0.24, blue: 0.12, alpha: 1))
+    page.fillEllipse(in: CGRect(x: 28, y: 12, width: 60, height: 60))
+    page.endPDFPage()
+    page.closePDF()
+    let png = folder.appendingPathComponent("art.png")
+    let raster = try #require(
+        NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    raster.setColor(.red, atX: 10, y: 10)
+    try #require(raster.representation(using: .png, properties: [:])).write(to: png)
+    for file in [pdf, png] {
+        _ = try RecipeCLI.run(store + ["picture", "Stock", file.path])
+        let stored = try #require(try stored().picture)
+        let rep = try #require(NSBitmapImageRep(data: stored))
+        #expect(stored.starts(with: [0x89, 0x50, 0x4E, 0x47]), "\(file.lastPathComponent) lost transparency")
+        #expect(rep.colorAt(x: 0, y: 0)?.alphaComponent == 0)
+        if file == pdf { #expect(rep.pixelsWide == 320) }
+    }
+    try? FileManager.default.removeItem(
+        at: FileManager.default.temporaryDirectory.appendingPathComponent(
+            "recipe-picture-\(try stored().id).jpg"))
+
+    _ = try RecipeCLI.run(store + ["art", "Stock", "jar"])
+    #expect(try stored().picture == nil && stored().drawing == .jar)
+    _ = try RecipeCLI.run(store + ["art", "Stock", "auto"])
+    #expect(try stored().art == nil && stored().drawing == .bowl)
+    #expect(throws: RecipeCLI.Failure.self) {
+        try RecipeCLI.run(store + ["picture", "Stock", folder.appendingPathComponent("missing.png").path])
+    }
 }

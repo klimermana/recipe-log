@@ -18,6 +18,9 @@ recipe-cli show "Chicken stock" 1                # one batch, as JSON (omit the 
 recipe-cli create recipe.json --dry-run          # preview, then run again without --dry-run
 recipe-cli add-batch "Chicken stock" batch.json  # a new batch, carrying the last "Try next time"
 recipe-cli method "Chili Crisp" 2 steps.txt      # fill a blank method, one step per line
+recipe-cli art --list                            # the built-in drawings
+recipe-cli art "Chicken stock" bowl              # show a drawing (auto picks from the name)
+recipe-cli picture "Chili Crisp" art.svg         # a picture from PNG, JPEG, SVG or PDF (none removes it)
 ```
 
 A file argument of `-` reads standard input, and `--store PATH` works on another store file. A recipe spec gives the name and one batch. Ingredient IDs are the recipe's permanent reference numbers, and `component` links a row to another recipe's newest batch by name or ID:
@@ -36,7 +39,7 @@ A file argument of `-` reads standard input, and `--store PATH` works on another
 }
 ```
 
-`title`, `yieldAmount`, `yieldUnit` and `tags` (on the recipe) are optional. `add-batch` takes the `batch` object alone; reuse the IDs from `show` for ingredients that carry over. If a recipe changed in the window and in `recipe-cli` at the same time, the window keeps the `recipe-cli` version, reloads it and says so.
+`title`, `yieldAmount`, `yieldUnit`, and on the recipe `tags` and `art` (a drawing from `art --list`), are optional. `picture` prints the path of a preview of exactly what it stores. `add-batch` takes the `batch` object alone; reuse the IDs from `show` for ingredients that carry over. If a recipe changed in the window and in `recipe-cli` at the same time, the window keeps the `recipe-cli` version, reloads it and says so.
 
 ## Importing a method
 

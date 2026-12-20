@@ -279,3 +279,32 @@ func chili() -> Recipe {
     try other.restore(JSONEncoder().encode(Backup([recipe])))
     #expect(try other.ingredientNotes().sorted == notebook.sorted)
 }
+
+@Test func defaultPictureFitsTheRecipe() {
+    #expect(RecipeArt.of(name: "Shoyu ramen") == .bowl)
+    #expect(RecipeArt.of(name: "Chicken stock") == .bowl)
+    #expect(RecipeArt.of(name: "Chili Crisp") == .chili)
+    #expect(RecipeArt.of(name: "Pepper soup") == .bowl)
+    #expect(RecipeArt.of(name: "Sourdough loaf") == .bread)
+    #expect(RecipeArt.of(name: "Chocolate chip cookies") == .cookie)
+    #expect(RecipeArt.of(name: "Roast chicken") == .poultry)
+    #expect(RecipeArt.of(name: "Grandma's special", tags: "dessert, holiday") == .sweet)
+    #expect(RecipeArt.of(name: "Stockholm meatballs") == .poultry)
+    #expect(RecipeArt.of(name: "Stockholm salad") == .salad)
+    #expect(RecipeArt.of(name: "Pizza dough") == .pizza)
+    #expect(RecipeArt.of(name: "Lemon tart") == .sweet)
+    #expect(RecipeArt.of(name: "Pork gyoza") == .dumpling)
+    #expect(RecipeArt.of(name: "Quick pickled onions") == .jar)
+    #expect(RecipeArt.of(name: "Cold brew") == .mug)
+    #expect(RecipeArt.of(name: "Toasted rice") == .herb)
+    #expect(RecipeArt.of(name: "Pepper steak") == .poultry)
+    #expect(RecipeArt.of(name: "Ice-cream  sundae") == .sweet)
+    #expect(RecipeArt.of(name: "Bean curd") == .herb)
+    var chosen = Recipe("Shoyu ramen")
+    #expect(chosen.drawing == .bowl)
+    chosen.art = "egg"
+    #expect(chosen.drawing == .egg)
+    chosen.art = "retired-drawing"
+    #expect(chosen.drawing == .bowl)
+    #expect(RecipeArt.of(name: "Jalapeño poppers") == .chili)
+}

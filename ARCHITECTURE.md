@@ -10,12 +10,16 @@
 - `App/IngredientList.swift`, `IngredientRow.swift`, `IngredientDrag.swift`: ingredient editing,
   multi-selection and drag between groups.
 - `App/MethodText.swift`: the method editor; stored ingredient references become inline chips.
-- `App/Notebook.swift`: recipe pictures, ingredient notes and the folder tabs.
+- `App/Notebook.swift`: the recipe picture and drawing picker, ingredient notes and the folder tabs.
 - `App/Timers.swift`: cooking timers and alerts.
 - `Sources/RecipeCore/`: the model and logic, with no UI. `Recipe.swift` (recipes, batches, steps),
   `IngredientLayout.swift` (groups over flat rows), `Portion.swift` (linked shares that scale),
   `Comparison.swift` (batch diffs), `Components.swift` (links to other recipes), `TrackedValue.swift`,
-  `CookingTime.swift`, `Catalog.swift` (offline autocomplete), `Storage.swift` (SwiftData and backups).
+  `CookingTime.swift`, `Catalog.swift` (offline autocomplete), `Storage.swift` (SwiftData and backups),
+  `RecipeArt.swift` (built-in drawings and how one is picked from a name), `PictureFile.swift` (image files
+  to stored pictures), `RecipeSpec.swift` (the `recipe-cli` input format).
+- `App/Cookbook.swift`: palette and the built-in drawings (`RecipeMark`).
+- `CLI/RecipeCLI.swift`: `recipe-cli`.
 
 Each SwiftData record holds summary fields for search plus the recipe as JSON. Method steps refer to
 ingredients by stable numeric IDs, never positions; structural ingredient changes go through
@@ -37,6 +41,6 @@ SwiftUI behaviour is not covered by the test suite. Before a release, on a throw
 5. New Batch carries Try next time into Changes for this batch; Compare and History show the changes.
 6. Link an ingredient to another recipe; the badge shows the batch used and the component lists Used in.
 7. Timers: start a duration from a method step, pause, add a minute, let one finish.
-8. Rename from the header and the sidebar, set and remove a recipe picture, and add ingredient notes
+8. Rename from the header and the sidebar, choose a drawing, set and remove a recipe photo, and add ingredient notes
    from ⓘ and the Ingredients panel.
 9. Export, then restore the library into a fresh store.

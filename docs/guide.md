@@ -46,7 +46,7 @@ A component batch's **Notes** tab lists **Used in**: the dish batches that used 
 
 Click the recipe name or the batch title to rename it in Read or Edit mode, or right-click a recipe or batch in the sidebar and choose **Rename**. The **Batch** menu has **Rename Recipe** and **Rename Batch** too.
 
-Click the picture beside the recipe name to choose one, or drop an image file on it. Right-click to remove it. Recipe Log stores a small copy (at most 320 pixels) in the recipe, so backups include it. A recipe without a picture shows the chili illustration.
+Every recipe shows a drawing beside its name. There are 20 built in, such as a soup bowl, chili, loaf, dumpling, fish and jar. **Automatic** picks one from the recipe's name, then its tags, so a ramen gets the bowl. Click the picture to choose a different drawing, or choose **Choose Photo…** to use your own image: a photo, or PNG, SVG or PDF art. You can also drop an image file on the picture. Recipe Log stores a small copy (at most 320 pixels) in the recipe, so backups include it. Transparent art is stored as PNG, so it stays clean in dark mode. **Remove Photo** goes back to the drawing.
 
 ## Ingredient notes
 

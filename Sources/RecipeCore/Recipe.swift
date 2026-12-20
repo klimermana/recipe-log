@@ -187,6 +187,8 @@ public struct Recipe: Codable, Identifiable, Equatable, Sendable {
     public var batches = [Batch()], nextKey = 2
     /// A small JPEG shown beside the recipe name; nil shows the default illustration.
     public var picture: Data?
+    /// A built-in drawing's raw value, chosen in the picture picker. Nil picks one from the name.
+    public var art: String?
     private var highestDeletedNumber: Int?
     public mutating func deleteBatch(_ id: UUID) {
         guard let index = batches.firstIndex(where: { $0.id == id }) else { return }

@@ -5,6 +5,8 @@ import Foundation
 public struct RecipeSpec: Codable, Sendable {
     public var name: String
     public var tags: String?
+    /// A built-in drawing such as "bowl"; see `RecipeArt`. Leave out to pick one from the name.
+    public var art: String?
     public var batch: BatchSpec
 }
 
@@ -42,6 +44,7 @@ public enum SpecError: LocalizedError, Equatable {
     case existingName(String)
     case reusedID(Int, next: Int)
     case selfComponent
+    case unknownArt(String)
     public var errorDescription: String? {
         switch self {
         case .emptyName: "The recipe needs a name."
@@ -55,6 +58,9 @@ public enum SpecError: LocalizedError, Equatable {
         case .reusedID(let id, let next):
             "Ingredient ID \(id) belongs to an earlier ingredient or tracked value. Give a new ingredient an ID of \(next) or more."
         case .selfComponent: "A recipe cannot be a component of itself."
+        case .unknownArt(let name):
+            "No drawing called \"\(name)\". Choose one of: "
+                + RecipeArt.allCases.map(\.rawValue).joined(separator: ", ") + "."
         }
     }
 }
@@ -69,6 +75,7 @@ extension RecipeSpec {
         }
         var recipe = Recipe(name)
         recipe.tags = tags ?? ""
+        recipe.art = try RecipeArt.named(art)?.rawValue
         recipe.batches[0] = try batch.fill(recipe.batches[0], library: library, owner: recipe.id)
         recipe.nextKey = (recipe.batches[0].ingredients.map(\.id).max() ?? 0) + 1
         recipe.normalizeIngredientCase()

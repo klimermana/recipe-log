@@ -6,22 +6,25 @@ import UniformTypeIdentifiers
     import RecipeCore
 #endif
 
-/// The recipe's picture beside its name. Click or drop an image to set one; the default
-/// illustration stands in until then.
+/// The recipe's picture beside its name: a photo, a chosen drawing, or the drawing that fits the
+/// name. Click to choose; drop an image to use it as the photo.
 struct RecipePicture: View {
     @Bindable var j: Journal
     @State private var hovering = false
     @State private var targeted = false
+    @State private var choosing = false
     @State private var image: NSImage?
 
     var body: some View {
-        Button(action: choose) {
+        Button {
+            choosing = true
+        } label: {
             ZStack {
                 if let image {
                     Image(nsImage: image).resizable().scaledToFill()
                         .frame(width: 86, height: 64).clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
-                    ChiliMark().opacity(hovering || targeted ? 0.35 : 1)
+                    RecipeMark(art: j.recipe.drawing).opacity(hovering || targeted ? 0.35 : 1)
                     if hovering || targeted {
                         Image(systemName: "photo.badge.plus").font(.title2).foregroundStyle(.secondary)
                     }
@@ -35,67 +38,95 @@ struct RecipePicture: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(image == nil ? "Choose a picture for this recipe, or drop one here" : "Change the picture")
+        .help("Choose a drawing or photo for this recipe, or drop a picture here")
+        .popover(isPresented: $choosing, arrowEdge: .bottom) { picker }
         .contextMenu {
-            Button("Choose Picture…", action: choose)
+            Button("Choose Photo…", action: choosePhoto)
             if image != nil {
-                Button("Remove Picture", role: .destructive) { set(nil) }
+                Button("Remove Photo", role: .destructive) { setPhoto(nil) }
             }
         }
         // Decode once per picture, not on every recipe edit.
         .onChange(of: j.recipe.picture, initial: true) { _, data in image = data.flatMap(NSImage.init(data:))
         }
         .dropDestination(for: URL.self) { urls, _ in
-            guard let url = urls.first, let data = RecipePicture.thumbnail(url) else { return false }
-            set(data)
+            guard let url = urls.first, let data = PictureFile.thumbnail(url) else { return false }
+            setPhoto(data)
             return true
         } isTargeted: {
             targeted = $0
         }
     }
 
-    private func choose() {
+    private var picker: some View {
+        let chosen = j.recipe.picture == nil ? j.recipe.art.flatMap(RecipeArt.init(rawValue:)) : nil
+        let automatic = RecipeArt.of(name: j.recipe.name, tags: j.recipe.tags)
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("Recipe picture").font(.headline)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 5), spacing: 6) {
+                tile(
+                    automatic, title: "Automatic: " + automatic.title,
+                    selected: j.recipe.picture == nil && chosen == nil
+                ) {
+                    setDrawing(nil)
+                }
+                ForEach(RecipeArt.allCases, id: \.self) { art in
+                    tile(art, title: art.title, selected: chosen == art) { setDrawing(art) }
+                }
+            }
+            Divider()
+            HStack {
+                Button("Choose Photo…", action: choosePhoto).help("Use a photo or image file instead")
+                if image != nil {
+                    Button("Remove Photo", role: .destructive) { setPhoto(nil) }
+                        .help("Go back to the drawing")
+                }
+            }
+        }.padding(14)
+    }
+
+    private func tile(_ art: RecipeArt, title: String, selected: Bool, action: @escaping () -> Void)
+        -> some View
+    {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                RecipeMark(art: art).frame(width: 62, height: 45)
+                Text(title).font(.caption2).lineLimit(1).truncationMode(.tail)
+                    .foregroundStyle(selected ? .primary : .secondary)
+            }
+            .padding(5).frame(width: 78)
+            .background(
+                selected ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 8)
+            )
+            .overlay { if selected { RoundedRectangle(cornerRadius: 8).stroke(.tint, lineWidth: 1.5) } }
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain).help(title)
+    }
+
+    private func setDrawing(_ art: RecipeArt?) {
+        guard j.recipe.art != art?.rawValue || j.recipe.picture != nil else { return }
+        j.snapshot()
+        j.recipe.picture = nil
+        j.recipe.art = art?.rawValue
+        choosing = false
+    }
+
+    private func choosePhoto() {
+        choosing = false
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image]
+        panel.allowedContentTypes = [.image, .svg, .pdf]
         panel.message = "Choose a picture for \(j.recipe.name.isEmpty ? "this recipe" : j.recipe.name)."
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let data = RecipePicture.thumbnail(url) else {
+        guard let data = PictureFile.thumbnail(url) else {
             j.error = "That file could not be read as a picture."
             return
         }
-        set(data)
+        setPhoto(data)
     }
 
-    private func set(_ data: Data?) {
+    private func setPhoto(_ data: Data?) {
         j.snapshot()
         j.recipe.picture = data
-    }
-
-    /// Pictures are stored in the recipe, so keep them small: at most 320 points, JPEG.
-    static func thumbnail(_ url: URL, side: CGFloat = 320) -> Data? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let image = CGImageSourceCreateThumbnailAtIndex(
-                source, 0,
-                [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: side,
-                ] as CFDictionary)
-        else { return nil }
-        // JPEG has no transparency: put transparent pictures on white instead of black.
-        guard
-            let context = CGContext(
-                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
-                space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { return nil }
-        let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        context.setFillColor(.white)
-        context.fill(rect)
-        context.draw(image, in: rect)
-        guard let flat = context.makeImage() else { return nil }
-        return NSBitmapImageRep(cgImage: flat).representation(
-            using: .jpeg, properties: [.compressionFactor: 0.8])
     }
 }
 
