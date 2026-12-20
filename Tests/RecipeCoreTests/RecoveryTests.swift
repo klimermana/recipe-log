@@ -41,3 +41,34 @@ import Testing
         #expect(try library.ingredientNotes()["salt"]?.notes == "Original")
     }
 }
+
+@Test @MainActor func fullBackupRejectsUnreadableNotesAndIncludesExternalWrites() throws {
+    try temporaryLibrary { library, url in
+        let journal = Journal(store: library)
+        try Library(url: url).save(Recipe("External"), existing: nil)
+        try Data("invalid".utf8).write(to: URL(fileURLWithPath: url.path + "-ingredient-notes.json"))
+        journal.libraryChanged()
+        #expect(journal.error != nil)
+        #expect(throws: Error.self) { try library.export() }
+        let partial = try Backup.read(library.export(recipesOnly: true))
+        #expect(partial.ingredients == nil)
+        #expect(partial.recipes.first?.name == "External")
+    }
+}
+@Test @MainActor func automaticBackupsRotateAndRecoveryPreservesOtherRecipes() throws {
+    try temporaryLibrary { library, _ in
+        var recipe = Recipe("Bread")
+        recipe.duplicate()
+        try library.save(recipe, existing: nil)
+        for day in 0..<70 { try library.backUpIfDue(now: Date(timeIntervalSince1970: Double(day) * 86400)) }
+        #expect(try library.backups().count == 11)
+        try library.restore(JSONEncoder().encode(Backup([Recipe("Soup")])))
+        let previous = try #require(try library.backups().first { $0.lastPathComponent.hasPrefix("Before") })
+        let saved = try #require(try Backup.read(Data(contentsOf: previous)).recipes.first)
+        try library.recover(saved)
+        #expect(try library.records().count == 2)
+        #expect(try library.records().first { $0.key == recipe.id }?.load().batches.count == 2)
+        try library.recover(saved)
+        #expect(try library.records().count == 3)
+    }
+}

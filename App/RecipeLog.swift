@@ -285,15 +285,17 @@ enum Panel: String, Identifiable {
         let key = IngredientNotebook.key(name)
         return records.filter { r in r.names.contains { IngredientNotebook.key($0) == key } }
     }
-    func exportFile() {
+    func exportFile(recipesOnly: Bool = false, single: Bool = false) {
         guard flush() else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]
-        panel.nameFieldStringValue = "Recipe Log.json"
+        panel.nameFieldStringValue =
+            single
+            ? "Recipe.json" : recipesOnly ? "Recipes only - no ingredient notes.json" : "Recipe Log.json"
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let data = try JSONEncoder().encode(
-                Backup(records.map { try $0.load() }, ingredients: ingredientNotes.sorted))
+            guard let library else { return }
+            let data = try library.export(recipesOnly: recipesOnly, recipeID: single ? recipe.id : nil)
             try data.write(to: url, options: .atomic)
         } catch { self.error = error.localizedDescription }
     }
@@ -337,7 +339,7 @@ enum Panel: String, Identifiable {
             let alert = NSAlert()
             alert.messageText = "Replace this library with \(backup.recipes.count) recipes?"
             alert.informativeText =
-                "This replaces all current recipes and cannot be undone. Export a backup first."
+                "This replaces all recipes with \(backup.recipes.reduce(0){$0+$1.batches.count}) batches. \(backup.ingredients.map{"Replace ingredient notes with "+String($0.count)+" entries."} ?? "Keep existing ingredient notes.") A local backup will be saved first."
             alert.addButton(withTitle: "Cancel").toolTip = "Keep the current library"
             alert.addButton(withTitle: "Replace").toolTip = "Replace all current recipes with the backup"
             guard alert.runModal() == .alertSecondButtonReturn else { return }
@@ -389,6 +391,7 @@ enum Panel: String, Identifiable {
                 ) { _ in
                     timers.refresh()
                     if journal.reloadPending { journal.libraryChanged() }
+                    journal.automaticBackup()
                 }
                 .frame(minWidth: 900, minHeight: 580)
                 .onReceive(
@@ -418,6 +421,12 @@ enum Panel: String, Identifiable {
                 Button("Export Library…") { journal.exportFile() }.help(
                     "Save all recipes and batches as a JSON backup"
                 ).disabled(journal.library == nil)
+                Button("Export Selected Recipe…") { journal.exportFile(single: true) }.disabled(
+                    !journal.active)
+                Button("Export Recipes Without Ingredient Notes…") { journal.exportFile(recipesOnly: true) }
+                    .disabled(journal.library == nil)
+                Button("Automatic Backups…") { journal.showBackups() }
+                Button("Recover One Recipe…") { journal.recoverRecipe() }.disabled(journal.library == nil)
                 Button("Restore Library…") { journal.restoreFile() }.help(
                     "Replace the library from a JSON backup"
                 ).disabled(journal.library == nil)

@@ -87,6 +87,9 @@ public typealias Record = LibraryV1.Record
         return try JSONDecoder().decode(IngredientNotebook.self, from: Data(contentsOf: notesURL))
     }
     public func save(_ notebook: IngredientNotebook) throws {
+        try locked { try writeNotes(notebook) }
+    }
+    private func writeNotes(_ notebook: IngredientNotebook) throws {
         guard let notesURL else {
             memoryNotes = notebook
             return
@@ -139,15 +142,107 @@ public typealias Record = LibraryV1.Record
             let transaction = ModelContext(container)
             transaction.autosaveEnabled = false
             let previous = try transaction.fetch(FetchDescriptor<Record>())
-            if let notes = backup.ingredients { try save(IngredientNotebook(notes)) }
+            try automaticBackup(previous, original, kind: "Before restore", now: .now)
+            if let notes = backup.ingredients { try writeNotes(IngredientNotebook(notes)) }
             do {
                 for r in previous { transaction.delete(r) }
                 for r in replacements { transaction.insert(r) }
                 try transaction.save()
                 refresh()
             } catch {
-                if backup.ingredients != nil { try save(original) }
+                if backup.ingredients != nil { try writeNotes(original) }
                 throw error
+            }
+        }
+    }
+    public var backupDirectory: URL? {
+        guard let lockURL else { return nil }
+        return lockURL.deletingLastPathComponent().appendingPathComponent(
+            String(lockURL.lastPathComponent.dropLast(5)) + "-backups", isDirectory: true)
+    }
+    public func backups() throws -> [URL] {
+        guard let directory = backupDirectory, FileManager.default.fileExists(atPath: directory.path) else {
+            return []
+        }
+        return try FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey]
+        ).filter {
+            $0.pathExtension == "json"
+                && UUID(uuidString: String($0.deletingPathExtension().lastPathComponent.suffix(36))) != nil
+        }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+    private func encoded(_ records: [Record], notes: IngredientNotebook?) throws -> Data {
+        let data = try JSONEncoder().encode(Backup(records.map { try $0.load() }, ingredients: notes?.sorted))
+        _ = try Backup.read(data)
+        return data
+    }
+    public func export(recipesOnly: Bool = false, recipeID: UUID? = nil) throws -> Data {
+        try locked {
+            let records = try ModelContext(container).fetch(FetchDescriptor<Record>())
+            if let recipeID {
+                guard let record = records.first(where: { $0.key == recipeID }) else {
+                    throw CocoaError(.fileNoSuchFile)
+                }
+                return try encoded([record], notes: nil)
+            }
+            return try encoded(records, notes: recipesOnly ? nil : ingredientNotes())
+        }
+    }
+    public func recover(_ recipe: Recipe) throws {
+        try locked {
+            var copy = recipe
+            let fresh = ModelContext(container)
+            if try fresh.fetch(FetchDescriptor<Record>()).contains(where: { $0.key == recipe.id }) {
+                copy.id = UUID()
+                copy.name += " (recovered)"
+                let ids = Dictionary(uniqueKeysWithValues: copy.batches.map { ($0.id, UUID()) })
+                for index in copy.batches.indices {
+                    let batch = copy.batches[index]
+                    copy.batches[index].id = ids[batch.id]!
+                    copy.batches[index].parent = batch.parent.flatMap { ids[$0] }
+                }
+            }
+            let record = Record()
+            try record.update(copy)
+            context.insert(record)
+            try commit()
+        }
+    }
+    private func automaticBackup(_ records: [Record], _ notes: IngredientNotebook, kind: String, now: Date)
+        throws
+    {
+        guard let directory = backupDirectory else { return }
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let stamp = now.ISO8601Format().replacingOccurrences(of: ":", with: "-")
+        let url = directory.appendingPathComponent("\(kind) \(stamp) \(UUID()).json")
+        try encoded(records, notes: notes).write(to: url, options: .atomic)
+        try manager.setAttributes([.modificationDate: now], ofItemAtPath: url.path)
+        if kind != "Before restore" {
+            for old in try backups().filter({ $0.lastPathComponent.hasPrefix(kind + " ") }).dropFirst(
+                kind == "Daily" ? 7 : 4)
+            {
+                try manager.removeItem(at: old)
+            }
+        }
+    }
+    public func backUpIfDue(now: Date = .now) throws {
+        guard backupDirectory != nil else { return }
+        try locked {
+            let files = try backups()
+            for (kind, unit) in [("Daily", Calendar.Component.day), ("Weekly", .weekOfYear)] {
+                if let last = files.first(where: { $0.lastPathComponent.hasPrefix(kind + " ") }),
+                    let date = try last.resourceValues(forKeys: [.contentModificationDateKey])
+                        .contentModificationDate,
+                    Calendar.current.isDate(now, equalTo: date, toGranularity: unit)
+                {
+                    continue
+                }
+                let records = try ModelContext(container).fetch(FetchDescriptor<Record>())
+                let notes = try ingredientNotes()
+                if !records.isEmpty || !notes.notes.isEmpty {
+                    try automaticBackup(records, notes, kind: kind, now: now)
+                }
             }
         }
     }
