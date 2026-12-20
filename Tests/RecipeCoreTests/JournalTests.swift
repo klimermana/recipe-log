@@ -154,3 +154,18 @@ import Testing
     #expect(journal.batch.ingredients.first { $0.id == 1 }?.name == "Peanut oil")
     #expect(journal.batch.ingredients.first { $0.id == 9 }?.name == "Fish sauce")
 }
+
+@Test @MainActor func ingredientsStayBesideTheMethodUntilTextWouldNotFit() throws {
+    let short = CookingColumns.ingredientMinimum([Ingredient(1, "Soy sauce"), Ingredient(2, "Mirin")])
+    #expect(short == 220)
+    let columns = CookingColumns(leftMinimum: short)
+    #expect(columns.columns(552).map { $0.0 + $0.1 } == 520)
+    #expect(columns.columns(551) == nil)
+    let wide = try #require(columns.columns(1000))
+    #expect(wide.0 == 380 && wide.1 == 588)
+    var linked = Ingredient(1, "Worcestershire-sauce")
+    linked.component = ComponentLink(recipe: UUID(), batch: nil)
+    let long = CookingColumns.ingredientMinimum([linked])
+    #expect(long > 300)
+    #expect(CookingColumns(leftMinimum: long).columns(552) == nil)
+}

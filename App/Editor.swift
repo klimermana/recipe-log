@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 #if SWIFT_PACKAGE
@@ -85,7 +86,7 @@ struct Editor: View {
     }
     // Read mode shows ingredients beside the method when there is room, so cooking needs no tab switch.
     func recipe(_ scroll: ScrollViewProxy) -> some View {
-        CookingColumns {
+        CookingColumns(leftMinimum: CookingColumns.ingredientMinimum(b.ingredients)) {
             VStack(alignment: .leading, spacing: 10) {
                 heading("Ingredients")
                 ingredients(scroll, editing: false)
@@ -387,16 +388,28 @@ struct Editor: View {
     }
 }
 
-/// Ingredients beside the method when the proposed width allows, stacked otherwise. Reading the
+/// Ingredients beside the method while both columns fit their text, stacked otherwise. Reading the
 /// proposal directly avoids a measured-width state that re-renders the whole page.
 struct CookingColumns: Layout {
-    var threshold: CGFloat = 860
+    /// The narrowest ingredients column that fits its longest unbreakable word; see `ingredientMinimum`.
+    var leftMinimum: CGFloat = 220
+    /// About 45 characters of method text per line, the shortest that still reads comfortably.
+    var rightMinimum: CGFloat = 300
     var spacing: CGFloat = 32
     var stacked: CGFloat = 18
-    private func columns(_ width: CGFloat) -> (CGFloat, CGFloat)? {
-        guard width >= threshold else { return nil }
-        let left = min(380, width * 0.38)
+    func columns(_ width: CGFloat) -> (CGFloat, CGFloat)? {
+        let left = max(leftMinimum, min(380, width * 0.38))
+        guard width - left - spacing >= rightMinimum else { return nil }
         return (left, width - left - spacing)
+    }
+    /// Amount column, gaps and buttons, plus the widest word in any name, which cannot wrap.
+    static func ingredientMinimum(_ rows: [Ingredient]) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .bold)
+        let widest =
+            rows.lazy.flatMap { $0.name.split(whereSeparator: \.isWhitespace) }
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        let badge: CGFloat = rows.contains { $0.component != nil } ? 64 : 0
+        return max(220, (78 + 8 + widest + 8 + badge + 30).rounded(.up))
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard subviews.count == 2 else { return .zero }

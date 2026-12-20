@@ -27,7 +27,8 @@ builds `App/` as an executable target so tests can reach the views.
 SwiftUI behaviour is not covered by the test suite. Before a release, on a throwaway recipe:
 
 1. Switch Read ↔ Edit (⌘E) and between tabs: no spinning wheel. Widen and narrow the window across
-   about 860 pt: ingredients sit beside the method when wide and stack when narrow.
+   the point where the method column would drop below 300 pt: ingredients sit beside the method until
+   then and stack below it. A long unbreakable ingredient name stacks them sooner.
 2. Ingredients: add groups, drag rows and whole groups, multi-select with ⌘ or ⇧, undo with ⌘Z.
    Names capitalize their first letter when a field is committed.
 3. Method: insert an ingredient with `@`, click its chip to change the share, select a temperature and

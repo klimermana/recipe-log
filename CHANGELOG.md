@@ -30,6 +30,8 @@ All notable changes to this project are documented here. The format follows
   into a named value that Compare, History and the batch list diff between batches.
 
 ### Changed
+- Read mode keeps ingredients beside the method on much narrower windows: they stack only when the
+  method would get narrower than a comfortable line or the longest ingredient word would no longer fit.
 - Notes, tastings and "Changes for this batch" bullets wrap long text onto more lines instead of
   scrolling sideways.
 - The cooking timers list shows the least time left first, with finished timers on top.
