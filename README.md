@@ -112,7 +112,7 @@ Use File → Export Library to save a versioned JSON backup. Restore Library val
 
 ## Development
 
-See [HANDOFF.md](HANDOFF.md) for the current verification status, architecture and remaining desktop checks.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the code map and manual checks, and [AGENTS.md](AGENTS.md) for contribution conventions.
 
 The Xcode target compiles the files in `App/` and `Sources/RecipeCore/` directly. Swift Package Manager exposes the same core as a library for tests and builds a command-line launchable Mac executable. Tests in `Tests/RecipeCoreTests/` use Swift Testing. Use a temporary store or `Library(memory: true)` for persistence tests. Follow the four-space indentation and 110-column line length in `.swift-format`. Run these checks from the repository root.
 
@@ -146,3 +146,7 @@ On this Apple silicon Mac with macOS 15.7.7, a release test generated 500 recipe
 | Compare | 0.045 | 50 |
 
 These timings exclude rendering and disk writes. For desktop validation, time cold launch to an interactive library (goal below 750 ms), use Instruments to inspect scrolling and switching recipes, and record idle CPU and energy impact after autosave. Repeat the same editing session to compare builds. Check light and dark appearance, keyboard navigation, VoiceOver, drag reordering and print preview.
+
+## License
+
+[MIT](LICENSE)
