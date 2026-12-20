@@ -53,7 +53,7 @@ To update, run `git pull` in the clone, rebuild, quit Recipe Log and copy the ne
 - [User guide](docs/guide.md): batches, ingredient groups, linked method steps, tracked values, components, ingredient notes, timers and shortcuts.
 - [Your data](docs/data.md): storage, export and restore, and agent-prepared method files.
 - [Development](docs/development.md): building, testing, benchmarks and the ingredient catalog.
-- [Architecture](ARCHITECTURE.md), [contributing](AGENTS.md), [design decisions](DECISIONS.md) and the [changelog](CHANGELOG.md).
+- [Architecture](ARCHITECTURE.md), [contributing](docs/development.md#contributing), [design decisions](DECISIONS.md) and the [changelog](CHANGELOG.md).
 
 ## License
 

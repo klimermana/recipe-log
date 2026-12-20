@@ -1,6 +1,6 @@
 # Development
 
-Back to the [README](../README.md). See [ARCHITECTURE.md](../ARCHITECTURE.md) for the code map and manual checks, [AGENTS.md](../AGENTS.md) for contribution conventions and [DECISIONS.md](../DECISIONS.md) for past design choices.
+Back to the [README](../README.md). See [ARCHITECTURE.md](../ARCHITECTURE.md) for the code map and manual checks, [Contributing](#contributing) for conventions and [DECISIONS.md](../DECISIONS.md) for past design choices.
 
 ## Building and testing
 
@@ -47,3 +47,17 @@ On an Apple silicon Mac with macOS 15.7, a release test generated 500 recipes, 5
 | Compare | 0.045 | 50 |
 
 These timings exclude rendering and disk writes. For desktop validation, time cold launch to an interactive library (goal below 750 ms), use Instruments to inspect scrolling and switching recipes, and record idle CPU and energy impact after autosave. Repeat the same editing session to compare builds. Check light and dark appearance, keyboard navigation, VoiceOver, drag reordering and print preview.
+
+## Contributing
+
+- Run `./fix` and `./check` before every commit; both must pass.
+- Prefer descriptive names over abbreviations, and follow Swift naming conventions.
+- Name tests after observable behaviour and test real logic end to end; avoid heavily mocked tests. A bug
+  fix comes with a regression test that fails before the fix.
+- Never use your real library in tests: use `Library(memory: true)` or a temporary store.
+- Method steps refer to ingredients by stable numeric IDs (`[17]`, `[17:⅓]`), never positions; apply
+  structural ingredient changes through `Batch.layout`.
+- New stored fields in Codable models must be Optional or decoded with `decodeIfPresent`, so older
+  libraries and backups still load.
+- Keep commits small, focused and passing, with a conventional prefix (`feat:`, `fix:`, `docs:`, …).
+  User-visible changes get a CHANGELOG entry; non-obvious choices get a DECISIONS.md entry.
