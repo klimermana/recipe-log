@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 - Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.
 
 ### Added
+- Browse recipes and recent batches in one cookbook-style sidebar. Expand the full history or keep an older selection beside the three newest batches.
 - Choose **Use name only** on an ingredient amount to refer to it again as plain text.
 - Cook with a modest text increase and optional display wakefulness. Click ingredient and method rows to check off multiple items. Checkmarks only appear in Cook mode. Return from the timer strip to an instruction. Select focused ingredient rows with Space and reorder with Command-Option-Up or Down.
 - Compare quantities and tasting notes side by side. Jump from recipe checks to issues, and start a new batch directly from an earlier edit.

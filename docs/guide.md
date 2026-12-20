@@ -2,6 +2,10 @@
 
 How to log, compare and refine recipes in Recipe Log. Back to the [README](../README.md).
 
+## Navigation
+
+In the sidebar, click the heart beside **Recipes** to show favorites and click it again to show all recipes. The plus beside **Recipes** starts a recipe. The plus beside the open recipe starts a batch. **Ingredient Notes** and **Archive** are at the bottom.
+
 ## Log your first batch
 
 1. Press ⌘N, name the recipe and enter its yield, for example 2 jars. Enter a quantity, pick a unit, and add the ingredient and preparation. Choose No unit for counts or an amount like “to taste.” Changing the unit does not convert the quantity. Existing units outside the list remain visible. Tab through a row and press Return in Prep to add another.
@@ -14,9 +18,11 @@ If you prepare an ingredient in one step and use it in another, link the quantit
 
 ## Manage batches
 
+Click a recipe in the sidebar to open it and see its three newest batches. Click it again to collapse or reopen the list. **Show all** reveals older batches. **Show fewer** keeps the selected batch visible even when it falls outside the newest three.
+
 In Read mode the **Recipe** tab shows ingredients beside the method when the window is wide enough, and stacks them otherwise. Each batch in the list shows the names of ingredients that changed since the batch it started from, then Yield and Method when those changed. A scaled copy shows its multiplier.
 
-**History** lists every batch with its changes from the batch it started from, and its tasting notes. **New Batch** at the top of the batch list copies the selected batch. The ingredient count appears beside the batch number above the recipe name. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** is copied into the new batch’s **Changes for this batch**, shown at its top. It stays with the batch even if the source is edited or deleted. Compare and History match method steps by identity, so inserting a step does not mark later steps as changed; reordered steps show where they moved from.
+**History** lists every batch with its changes from the batch it started from, and its tasting notes. **New Batch** (the plus beside the open recipe) copies the selected batch. The ingredient count appears beside the batch number above the recipe name. Cooking notes, plans and tastings start fresh. The source batch’s **Try next time** is copied into the new batch’s **Changes for this batch**, shown at its top. It stays with the batch even if the source is edited or deleted. Compare and History match method steps by identity, so inserting a step does not mark later steps as changed; reordered steps show where they moved from.
 
 Right-click a batch or choose **More → Delete Batch…** and review the confirmation. Deleting the only batch keeps the recipe with a fresh blank batch. Existing batches keep their numbers. Use ⌘Z before switching recipes to undo.
 

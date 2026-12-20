@@ -5,7 +5,7 @@
 - App/RecipeLog.swift owns the scene, quit handling and menus. The observable Journal lives in
   App/LibraryCoordinator.swift with persistence and reload handling. Extensions in RecipeSession,
   LibraryIndex, LibraryDocuments and Backups group editing, search, document actions and recovery.
-- `App/LibraryView.swift`: the three-column window, sidebar, batch list and toolbar.
+- `App/LibraryView.swift`: the two-column window, combined recipe and batch sidebar, and toolbar.
 - `App/Editor/`: the batch page: Recipe and Notes in Read mode, Ingredients and Method in Edit mode,
   bullet lists and the side-by-side `CookingColumns` layout.
 - `App/IngredientList.swift`, `IngredientRow.swift`, `IngredientDrag.swift`: ingredient editing,

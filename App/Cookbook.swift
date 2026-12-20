@@ -19,6 +19,7 @@ struct CookbookColors {
     var herb: Color {
         dark ? Color(red: 0.69, green: 0.79, blue: 0.53) : Color(red: 0.28, green: 0.39, blue: 0.16)
     }
+    var selection: Color { herb.opacity(dark ? 0.16 : 0.12) }
 }
 
 /// A small vector illustration for the notebook masthead.

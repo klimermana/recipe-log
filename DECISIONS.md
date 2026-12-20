@@ -42,3 +42,5 @@ Append-only. Format: `YYYY-MM-DD — <decision>. Why: <reason>. Rejected: <alter
 2026-12-19 — Place a labeled New Batch button above the batch list and put ingredient totals next to the batch number. Why: the icon alone did not explain the action, and the count competed with the Ingredients heading. Cook keeps temporary sets of completed ingredients and steps, hidden in Read mode. Rejected: highlighting only one current step.
 
 2026-12-20 — Treat later plain-text mentions as references to prepared ingredients once previous steps allocate the full quantity. This keeps ordinary instructions readable without storing dismissals or step numbers. Reordering steps or changing portions recalculates the warning. Every linked quantity still counts toward the total.
+
+2026-12-20 — Keep the open recipe’s batches in the recipe sidebar to leave more width for cooking. Show the newest three plus any older selection so shortening the list keeps the active batch in view.

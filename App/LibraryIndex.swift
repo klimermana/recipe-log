@@ -30,3 +30,19 @@ enum LibraryFilter: String, CaseIterable {
     case favorites = "Favorites"
     case archive = "Archive"
 }
+
+extension Journal {
+    private static let recentBatchCount = 3
+
+    func sidebarBatches(showingAll: Bool) -> [Batch] {
+        let newestFirst = recipe.batches.reversed()
+        if showingAll { return Array(newestFirst) }
+        var recent = Array(newestFirst.prefix(Self.recentBatchCount))
+        if !recent.contains(where: { $0.id == selected }),
+            let older = recipe.batches.first(where: { $0.id == selected })
+        {
+            recent.append(older)
+        }
+        return recent
+    }
+}

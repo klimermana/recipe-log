@@ -127,3 +127,16 @@ import Testing
     batch.steps.append(Step("Add [7]."))
     #expect(batch.warnings == ["More than 100% allocated for Shallots"])
 }
+
+@Test @MainActor func shorterSidebarKeepsAnOlderSelectionVisibleWithoutDuplicatingRecentBatches() throws {
+    let library = try Library(memory: true)
+    var recipe = Recipe("Stock")
+    for _ in 1...5 { recipe.duplicate() }
+    try library.save(recipe, existing: nil)
+    let journal = Journal(store: library)
+    journal.open(recipe: recipe.id, batch: recipe.latest.id)
+    #expect(journal.sidebarBatches(showingAll: false).map(\.number) == [6, 5, 4])
+    journal.selected = recipe.batches[1].id
+    #expect(journal.sidebarBatches(showingAll: false).map(\.number) == [6, 5, 4, 2])
+    #expect(journal.sidebarBatches(showingAll: true).map(\.number) == [6, 5, 4, 3, 2, 1])
+}
