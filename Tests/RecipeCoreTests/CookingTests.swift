@@ -98,6 +98,10 @@ import Testing
     #expect(MethodView.stored(view.attributedString()) == "Heat 🌶️ [1:½] gently.")
     session.replace(nil, item: nil, existing: PortionEdit(token: "[1:½]", range: range))
     #expect(view.string == "Heat 🌶️  gently.")
+    view.setSelectedRange(NSRange(location: location.location, length: 0))
+    session.replace(Portion(id: 1, share: 1), item: ingredient)
+    session.detach(ingredient, existing: edit)
+    #expect(MethodView.stored(view.attributedString()) == "Heat 🌶️ oil gently.")
 }
 
 @Test @MainActor func shelfRestoresAndClearsIndependentTimers() throws {

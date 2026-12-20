@@ -90,7 +90,7 @@ extension Editor {
                             stepEditor(step)
                         } else {
                             TimedInstruction(
-                                batchID: batch.id, stepID: step.id, text: batch.render(step.text),
+                                batchID: batch.id, stepID: step.id, text: batch.render(step),
                                 recipe: journal.recipe.name,
                                 batch: batch.number, step: index + 1,
                                 toggleDone: cooking ? { $completedSteps.toggleMembership(step.id) } : nil)

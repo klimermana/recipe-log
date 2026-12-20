@@ -142,6 +142,9 @@ struct PortionEdit: Identifiable {
         guard let view, NSMaxRange(range) <= view.attributedString().length else { return nil }
         return view.attributedString().attributedSubstring(from: range).string
     }
+    func detach(_ item: Ingredient, existing: PortionEdit) {
+        put(NSAttributedString(string: item.name, attributes: MethodText.style), existing: existing)
+    }
     /// Swaps a value chip back to plain text, keeping the words in the step.
     func detach(_ value: TrackedValue, existing: PortionEdit) {
         put(NSAttributedString(string: value.label, attributes: MethodText.style), existing: existing)
@@ -283,7 +286,7 @@ struct MethodText: NSViewRepresentable {
         }
         let caret = coordinator.model == nil ? value.length : view.selectedRange().location
         view.textStorage?.setAttributedString(value)
-        view.setAccessibilityHelp(batch.render(text))
+        view.setAccessibilityHelp(batch.render(text, stepID: stepID))
         let safe = StepInsertion(
             text: value.string, selection: NSRange(location: min(caret, value.length), length: 0))
         view.setSelectedRange(NSRange(location: NSMaxRange(safe.replacement), length: 0))

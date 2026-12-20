@@ -38,7 +38,7 @@ func chili() -> Recipe {
     #expect(Comparison(b, scaled).factor == 2)
     #expect(scaled.warnings.isEmpty)
     scaled.steps.append(Step("Add [1] and shallots"))
-    #expect(scaled.warnings.count == 2)
+    #expect(scaled.warnings == ["More than 100% allocated for peanut oil"])
     scaled.ingredients.removeLast()
     #expect(scaled.render("[1]").contains("Missing"))
 }

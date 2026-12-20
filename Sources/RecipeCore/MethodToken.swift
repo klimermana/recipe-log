@@ -61,7 +61,10 @@ extension Batch {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && MethodToken.parse(text).allSatisfy { $0.problem(in: self) == nil }
     }
-    public func render(_ source: String) -> String {
+    public func render(_ step: Step) -> String {
+        render(step.text, stepID: step.id)
+    }
+    public func render(_ source: String, stepID: UUID? = nil) -> String {
         let tokens = MethodToken.parse(source)
         let rendered = tokens.map { token in
             switch token.kind {
@@ -75,6 +78,7 @@ extension Batch {
         }.joined()
         let mentions = ingredients.filter { item in
             !item.amount.isEmpty && tokens.contains { $0.mentions(item.name) }
+                && (stepID == nil || allocated(item.id, before: stepID) < 0.99999999)
         }
         if mentions.isEmpty { return rendered }
         return rendered + "\nRecipe amounts: " + mentions.map { $0.label() }.joined(separator: ", ")
@@ -89,6 +93,10 @@ extension Batch {
         for (index, step) in steps.enumerated() {
             let tokens = MethodToken.parse(step.text)
             let prefix = "Step \(index+1): "
+            // Plain names can refer back to ingredients prepared in earlier steps.
+            let unlinked = ingredients.filter { item in
+                (totals[item.id] ?? 0) < 0.99999999 && tokens.contains { $0.mentions(item.name) }
+            }
             for token in tokens {
                 if let issue = token.problem(in: self) {
                     problems.append(
@@ -99,7 +107,7 @@ extension Batch {
                     totals[portion.id, default: 0] += portion.share
                 }
             }
-            for item in ingredients where tokens.contains(where: { $0.mentions(item.name) }) {
+            for item in unlinked {
                 problems.append(
                     RecipeIssue(
                         target: .step(step.id), message: prefix + "Check unlinked mention of " + item.name))

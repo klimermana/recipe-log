@@ -10,16 +10,18 @@ struct PortionPanel: View {
     let original: Portion
     let used: Double
     let save: (Portion?) -> Void
+    let useName: () -> Void
     let cancel: () -> Void
     @State private var input: String
     init(
         item: Ingredient, original: Portion, used: Double, save: @escaping (Portion?) -> Void,
-        cancel: @escaping () -> Void
+        useName: @escaping () -> Void, cancel: @escaping () -> Void
     ) {
         self.item = item
         self.original = original
         self.used = used
         self.save = save
+        self.useName = useName
         self.cancel = cancel
         _input = State(initialValue: Amount.show(original.share))
     }
@@ -51,6 +53,8 @@ struct PortionPanel: View {
             HStack {
                 Button("Remove link", role: .destructive) { save(nil) }.help(
                     "Remove this occurrence from the instruction")
+                Button("Use name only", action: useName)
+                    .help("Replace the amount with plain text for an ingredient prepared earlier")
                 Spacer()
                 Button("Cancel") { cancel() }.help("Keep the original amount")
                 Button("Apply") { if let value { save(value) } }.disabled(value == nil).buttonStyle(

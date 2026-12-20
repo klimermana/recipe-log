@@ -10,6 +10,8 @@ How to log, compare and refine recipes in Recipe Log. Back to the [README](../RE
 4. Use ⇧⌘N to start a new batch from the batch you are viewing, the newest by default. To go back to an older version, select it first. Use ⇧⌘C to compare any pair.
 5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate batch. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
 
+If you prepare an ingredient in one step and use it in another, link the quantity where you prepare it. For example, link the shallots in “Chop the shallots” and type “Add the chopped shallots” as plain text later. Once earlier steps account for the full amount, later mentions no longer repeat the quantity or trigger a warning. If you linked it twice, click the second amount and choose **Use name only**. The resulting text stays the same if you rename the ingredient.
+
 ## Manage batches
 
 In Read mode the **Recipe** tab shows ingredients beside the method when the window is wide enough, and stacks them otherwise. Each batch in the list shows the names of ingredients that changed since the batch it started from, then Yield and Method when those changed. A scaled copy shows its multiplier.

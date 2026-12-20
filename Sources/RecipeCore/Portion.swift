@@ -23,8 +23,8 @@ public struct Portion: Equatable, Sendable {
 }
 
 extension Batch {
-    public func allocated(_ id: Int) -> Double {
-        steps.reduce(0.0) { total, step in
+    public func allocated(_ id: Int, before stepID: UUID? = nil) -> Double {
+        steps.prefix { $0.id != stepID }.reduce(0.0) { total, step in
             MethodToken.parse(step.text).reduce(total) { sum, token in
                 guard case .ingredient(let ref) = token.kind, ref.id == id else { return sum }
                 return sum + ref.share

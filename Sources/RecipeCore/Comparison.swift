@@ -203,14 +203,14 @@ public struct Comparison: Sendable {
         for (n, step) in a.steps.enumerated() where !after.contains(step.id) && !blank(step) {
             lines.append(
                 BatchChange(
-                    .step(step.id), "Method", "− Step \(n + 1): " + a.render(step.text), action: .removal))
+                    .step(step.id), "Method", "− Step \(n + 1): " + a.render(step), action: .removal))
         }
         for (n, step) in b.steps.enumerated() {
             guard let i = before[step.id] else {
                 if !blank(step) {
                     lines.append(
                         BatchChange(
-                            .step(step.id), "Method", "+ Step \(n + 1): " + b.render(step.text),
+                            .step(step.id), "Method", "+ Step \(n + 1): " + b.render(step),
                             action: .addition))
                 }
                 continue
@@ -220,7 +220,7 @@ public struct Comparison: Sendable {
                 lines.append(
                     BatchChange(
                         .step(step.id), "Method",
-                        "Step \(n + 1)\(moved): " + a.render(a.steps[i].text) + " → " + b.render(step.text)))
+                        "Step \(n + 1)\(moved): " + a.render(a.steps[i]) + " → " + b.render(step)))
             } else if !moved.isEmpty {
                 lines.append(BatchChange(.step(step.id), "Method", "Step \(n + 1)" + moved, action: .move))
             }

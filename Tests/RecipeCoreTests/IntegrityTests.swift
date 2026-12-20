@@ -109,3 +109,21 @@ import Testing
     let issues = batch.issues(components: ComponentIndex())
     #expect(issues.map(\.target) == [.ingredient(1), .ingredient(2), .ingredient(3), .value(4)])
 }
+
+@Test func preparedShallotsCanBeNamedAgainAfterTheFullAmountIsLinked() {
+    var batch = Batch()
+    batch.ingredients = [Ingredient(7, "Shallots", "35", "g")]
+    batch.steps = [Step("Chop [7]."), Step("Add the chopped shallots.")]
+    #expect(batch.warnings.isEmpty)
+    #expect(batch.render(batch.steps[1]) == "Add the chopped shallots.")
+    batch.steps.reverse()
+    #expect(batch.render(batch.steps[0]).contains("35 g Shallots"))
+    #expect(batch.warnings == ["Step 1: Check unlinked mention of Shallots"])
+    batch.steps.reverse()
+    batch.steps[0].text = "Chop [7:½]."
+    #expect(batch.warnings.count == 2)
+    batch.steps.insert(Step("Slice [7:½]."), at: 1)
+    #expect(batch.warnings.isEmpty)
+    batch.steps.append(Step("Add [7]."))
+    #expect(batch.warnings == ["More than 100% allocated for Shallots"])
+}

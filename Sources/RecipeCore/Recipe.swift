@@ -127,7 +127,7 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
                 ["", "TRACKED VALUES"]
                 + values.map { [$0.name, $0.label].filter { !$0.isEmpty }.joined(separator: ": ") }
         }
-        lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element.text) }
+        lines += ["", "METHOD"] + steps.enumerated().map { "\($0.offset+1). " + render($0.element) }
         if include {
             func list(_ text: String) -> [String] { Bullets.items(text).map { "• " + $0 } }
             if let plan, !Bullets.items(plan).isEmpty {

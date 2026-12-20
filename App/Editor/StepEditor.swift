@@ -67,7 +67,7 @@ struct StepEditor: View {
                     item: item, original: original, used: batch.allocated(item.id),
                     save: { value in
                         session.replace(value, item: item, existing: edit)
-                    }, cancel: { session.editing = nil }
+                    }, useName: { session.detach(item, existing: edit) }, cancel: { session.editing = nil }
                 ).id(edit.id)
             } else if active {
                 HStack {
