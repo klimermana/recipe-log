@@ -32,11 +32,13 @@ Right-click a batch or choose **More → Delete Batch…** and review the confir
 
 ## Organize ingredients
 
+Ingredient names, prep notes and group names use sentence case: Recipe Log capitalizes the first letter and keeps the rest as typed, so `black cardamom` becomes `Black cardamom` while `MSG` and `Red Sichuan peppercorns` stay as they are. The change applies when you finish a field (Return, or moving on), never mid-word, and existing recipes are updated when opened.
+
 Use **Add Group** above the ingredient list for sections such as “Levain” and “Final dough.” Edit the heading directly and add ingredients beneath it. Drag a header’s handle to move the whole section. Removing a header sends its rows to Ungrouped.
 
 Click the circles or ⌘-click to toggle individual rows. ⇧-click selects a range. Drag the three-line grip beside a selected ingredient to move all selected rows, or choose **Move to → New Group** or an existing group. The line shows where the rows will land. Drop on a header to move rows to the start of that group, on the upper or lower half of a row to insert before or after it, or on Add Ingredient to append. Dragging a group header moves the entire group. Hover over toolbar icons for help. Reordering keeps linked instructions intact. ⌘Z undoes a move.
 
-Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, tabs above the method (**All** and one per group) narrow it to one group's steps.
+Each method step is tagged with the named groups of the ingredients it links, so one list keeps steps that interleave, such as toasting spices while the oil heats. In Read mode, folder tabs above the method (**All** and one per group) narrow it to one group's steps.
 
 ## Tracked values
 

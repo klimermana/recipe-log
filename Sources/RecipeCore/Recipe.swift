@@ -262,3 +262,45 @@ public struct Backup: Codable, Sendable {
         return backup
     }
 }
+
+/// Ingredient text uses sentence case: the first letter is capitalized and the rest is kept as typed,
+/// so names such as "MSG" and "Red Sichuan peppercorns" stay intact.
+public enum Casing {
+    public static func sentence(_ text: String) -> String {
+        guard let first = text.first, first.isLowercase else { return text }
+        return first.uppercased() + text.dropFirst()
+    }
+}
+
+extension Ingredient {
+    public var normalizedCase: Ingredient {
+        var copy = self
+        copy.name = Casing.sentence(name)
+        copy.prep = Casing.sentence(prep)
+        copy.group = Casing.sentence(group)
+        return copy
+    }
+}
+
+extension Recipe {
+    /// Applies sentence case to every batch's ingredients. Returns whether anything changed.
+    @discardableResult public mutating func normalizeIngredientCase() -> Bool {
+        var changed = false
+        for b in batches.indices {
+            let normalized = batches[b].ingredients.map(\.normalizedCase)
+            if normalized != batches[b].ingredients {
+                batches[b].ingredients = normalized
+                changed = true
+            }
+            // Group headers are the source of group names whenever a batch has them.
+            for h in batches[b].ingredientHeaders?.indices ?? 0..<0 {
+                let title = Casing.sentence(batches[b].ingredientHeaders![h].title)
+                if title != batches[b].ingredientHeaders![h].title {
+                    batches[b].ingredientHeaders![h].title = title
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+}

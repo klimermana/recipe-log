@@ -40,3 +40,28 @@ import Testing
     #expect(throws: MethodImport.Failure.self) { try patch.apply(to: &r) }
     #expect(r.batches[0].steps.isEmpty)
 }
+
+@Test func ingredientsUseSentenceCaseAndOlderMethodFilesStillMatch() throws {
+    #expect(Casing.sentence("black cardamom") == "Black cardamom")
+    #expect(
+        Casing.sentence("MSG") == "MSG"
+            && Casing.sentence("Red Sichuan peppercorns") == "Red Sichuan peppercorns")
+    #expect(Casing.sentence("") == "" && Casing.sentence("½ lemon") == "½ lemon")
+    var r = chili()
+    r.batches[0].ingredients[0].prep = "cracked"
+    r.batches[0].steps = [Step()]
+    let lowercaseFile = MethodImport(recipe: r, batch: r.latest, steps: ["Heat [1]."])
+    let changed = r.normalizeIngredientCase()
+    #expect(changed)
+    #expect(r.latest.ingredients.allSatisfy { $0.name.first?.isLowercase != true })
+    #expect(r.latest.ingredients[0].prep == "Cracked")
+    let again = r.normalizeIngredientCase()
+    #expect(!again)
+    try lowercaseFile.apply(to: &r)
+    var layout = r.latest.layout
+    layout.rename(layout.addGroup("toast then crack", including: [1]), to: "dry in bowl")
+    r.batches[0].layout = layout
+    r.normalizeIngredientCase()
+    #expect(r.latest.layout.sections.last?.title == "Dry in bowl")
+    #expect(r.latest.ingredients.first { $0.id == 1 }?.group == "Dry in bowl")
+}

@@ -296,21 +296,7 @@ struct Editor: View {
         b.steps.swapAt(index, index + delta)
     }
     /// Takes the mode explicitly so a page being replaced is not re-rendered in the new mode.
-    @ViewBuilder func method(editing: Bool) -> some View {
-        let tagged = b.groupsByStep
-        let groups = b.layout.sections.map(\.title).filter { title in
-            tagged.values.contains { $0.contains(title) }
-        }
-        let filter = editing ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
-        if editing {
-            Text("Type @ to insert an ingredient. Click a green amount to change its share.").foregroundStyle(
-                .secondary)
-        } else if groups.count > 1 {
-            Picker("Show steps", selection: $stepFilter) {
-                Text("All").tag(String?.none)
-                ForEach(groups, id: \.self) { Text($0).tag(String?.some($0)) }
-            }.pickerStyle(.segmented).labelsHidden().help("Show only the steps that use one ingredient group")
-        }
+    @ViewBuilder func steps(editing: Bool, filter: String?, tagged: [UUID: [String]]) -> some View {
         ForEach(Array(b.steps.enumerated()), id: \.element.id) { index, step in
             let tags = tagged[step.id] ?? []
             if filter == nil || tags.contains(filter!) {
@@ -333,6 +319,38 @@ struct Editor: View {
                     }
                 }
             }
+        }
+    }
+    @ViewBuilder func method(editing: Bool) -> some View {
+        let tagged = b.groupsByStep
+        var seen = Set<String>()
+        let groups = b.layout.sections.map(\.title).filter { title in
+            tagged.values.contains { $0.contains(title) } && seen.insert(title).inserted
+        }
+        let filter = editing ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
+        if editing {
+            Text("Type @ to insert an ingredient. Click a green amount to change its share.").foregroundStyle(
+                .secondary)
+        }
+        if !editing && groups.count > 1 {
+            // The same folder tabs as the page, on a folder of their own inside the page.
+            let folder = colors.tray.opacity(0.4)
+            VStack(alignment: .leading, spacing: 0) {
+                FolderTabs(
+                    tabs: [(String?.none, "All")] + groups.map { (String?.some($0), $0) },
+                    selection: $stepFilter, paper: folder, tray: colors.tray, compact: true
+                ).help("Show only the steps that use one ingredient group")
+                VStack(alignment: .leading, spacing: 14) {
+                    steps(editing: false, filter: filter, tagged: tagged)
+                }
+                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    folder,
+                    in: UnevenRoundedRectangle(
+                        bottomLeadingRadius: 10, bottomTrailingRadius: 10, topTrailingRadius: 10))
+            }
+        } else {
+            steps(editing: editing, filter: filter, tagged: tagged)
         }
         if editing {
             Button("Add Step", systemImage: "plus") {

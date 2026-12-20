@@ -32,7 +32,10 @@ public struct MethodImport: Codable, Sendable {
             throw Failure.missing
         }
         let batch = recipe.batches[index]
-        guard batch.ingredients == ingredients else { throw Failure.changed }
+        // Files made before sentence case still match the batch they were made from.
+        guard batch.ingredients.map(\.normalizedCase) == ingredients.map(\.normalizedCase) else {
+            throw Failure.changed
+        }
         guard batch.steps.allSatisfy({ $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
         else { throw Failure.populated }
         guard !steps.isEmpty else { throw Failure.invalid }

@@ -243,18 +243,32 @@ struct FolderTabs<Tab: Hashable>: View {
     @Binding var selection: Tab
     let paper: Color
     let tray: Color
+    /// Smaller tabs for filters inside a page, such as the method's ingredient groups.
+    var compact = false
 
     var body: some View {
+        if compact {
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(tabs, id: \.0) { tab, title in
                 let selected = tab == selection
                 Button {
                     selection = tab
                 } label: {
-                    Text(title)
-                        .font(.system(.body, design: .serif).weight(selected ? .semibold : .regular))
+                    Text(title).lineLimit(1)
+                        .font(
+                            .system(compact ? .callout : .body, design: .serif)
+                                .weight(selected ? .semibold : .regular)
+                        )
                         .foregroundStyle(selected ? .primary : .secondary)
-                        .padding(.horizontal, 18).padding(.vertical, selected ? 8 : 6)
+                        .padding(.horizontal, compact ? 12 : 18)
+                        .padding(.vertical, compact ? (selected ? 6 : 4) : (selected ? 8 : 6))
                         .background(
                             UnevenRoundedRectangle(topLeadingRadius: 9, topTrailingRadius: 9)
                                 .fill(selected ? paper : tray.opacity(0.55))

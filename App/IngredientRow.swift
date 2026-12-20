@@ -83,7 +83,10 @@ struct IngredientRow: View, Equatable {
             TextField("Prep", text: field(\.prep)).textFieldStyle(.plain).autocorrectionDisabled()
                 .foregroundStyle(.secondary).padding(.vertical, 4)
                 .containerRelativeFrame(.horizontal) { width, _ in min(175, width * 0.225) }
-                .onSubmit(add)
+                .onSubmit {
+                    journal.recase()
+                    add()
+                }
         }
     }
 }

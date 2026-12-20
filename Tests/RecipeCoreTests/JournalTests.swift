@@ -72,6 +72,7 @@ import Testing
     #expect(saved == journal.recipe)
     _ = try Backup.read(JSONEncoder().encode(Backup([saved])))
     undo.undo()
+    recipe.normalizeIngredientCase()
     #expect(journal.recipe == recipe)
 }
 
@@ -130,4 +131,26 @@ import Testing
     draft.prune()
     #expect(draft.items.count == 2)
     #expect(BulletDraft("Old note\r\nSecond line").items.map(\.text) == ["Old note", "Second line"])
+}
+
+@Test @MainActor func sentenceCaseAppliesOnOpenAndCommitIncludingGroupHeaders() throws {
+    var recipe = chili()
+    var layout = recipe.latest.layout
+    layout.addGroup("sauce", including: [1, 2])
+    recipe.batches[0].layout = layout
+    let db = try Library(memory: true)
+    try db.save(recipe, existing: nil)
+    let journal = Journal(store: db)
+    #expect(journal.batch.layout.sections.map(\.title).contains("Sauce"))
+    #expect(journal.batch.ingredients.filter { $0.group == "Sauce" }.count == 2)
+    #expect(journal.batch.ingredients.allSatisfy { $0.name.first?.isUppercase == true })
+    var touched = journal.batch.layout
+    touched.add(Ingredient(9, "fish sauce"), to: touched.sections.last!.id)
+    journal.batch.layout = touched
+    #expect(journal.batch.ingredients.filter { $0.group == "Sauce" }.count == 3)
+    journal.updateIngredient(1, in: journal.batch.id, field: \.name, value: "peanut oil")
+    #expect(journal.batch.ingredients.first { $0.id == 1 }?.name == "peanut oil")
+    journal.rememberIngredient("peanut oil")
+    #expect(journal.batch.ingredients.first { $0.id == 1 }?.name == "Peanut oil")
+    #expect(journal.batch.ingredients.first { $0.id == 9 }?.name == "Fish sauce")
 }

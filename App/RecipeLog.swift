@@ -21,9 +21,9 @@ enum Panel: String, Identifiable {
     var confirmDelete = false
     var search = ""
     var filter = "All"
-    var edit = true
+    var edit = true { didSet { if !edit { recase() } } }
     /// The selected batch tab, kept when switching batches.
-    var page = Editor.Page.ingredients
+    var page = Editor.Page.ingredients { didSet { if page != oldValue { recase() } } }
     var library: Library?
     private(set) var components = ComponentIndex()
     private(set) var ingredientNotes = IngredientNotebook()
@@ -81,13 +81,21 @@ enum Panel: String, Identifiable {
             self.error = notesError
         }
         var usage = [String: Int]()
-        for record in records { for name in record.names { usage[name, default: 0] += 1 } }
+        for record in records { for name in record.names { usage[Casing.sentence(name), default: 0] += 1 } }
         recent = usage.keys.sorted { usage[$0] == usage[$1] ? $0 < $1 : usage[$0]! > usage[$1]! }.prefix(100)
             .map { $0 }
     }
+    /// Applies sentence case once a field is committed, never per keystroke: rewriting a focused
+    /// field's text moves the caret and breaks input methods.
+    func recase() {
+        guard active else { return }
+        var next = recipe
+        if next.normalizeIngredientCase() { recipe = next }
+    }
     // Autosave can run mid-word. Only commit a name to suggestions after editing.
     func rememberIngredient(_ value: String) {
-        let name = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        recase()
+        let name = Casing.sentence(value.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !name.isEmpty else { return }
         recent = [name] + recent.filter { $0.caseInsensitiveCompare(name) != .orderedSame }.prefix(149)
     }
@@ -124,12 +132,14 @@ enum Panel: String, Identifiable {
     func open(_ record: Record?) {
         guard flush() else { return }
         do {
-            let next = try record?.load() ?? Recipe()
+            var next = try record?.load() ?? Recipe()
+            let recased = next.normalizeIngredientCase()
             loading = true
             recipe = next
             selected = next.latest.id
             active = true
             loading = false
+            if recased { schedule() }
             edit = batch.isBlank
             undo?.removeAllActions(withTarget: self)
             if record == nil {
@@ -138,7 +148,7 @@ enum Panel: String, Identifiable {
                 dirty = true
                 flush()
             }
-            recent = Array((record?.names ?? []) + recent).prefix(150).map { $0 }
+            recent = Array((record?.names ?? []).map(Casing.sentence) + recent).prefix(150).map { $0 }
         } catch { self.error = error.localizedDescription }
     }
     func snapshot() {
@@ -190,7 +200,7 @@ enum Panel: String, Identifiable {
         var row = batch.ingredients[i]
         row.component = ComponentLink(recipe: component, batch: components.latest(component))
         if row.name.trimmingCharacters(in: .whitespaces).isEmpty {
-            row.name = components.names[component] ?? ""
+            row.name = Casing.sentence(components.names[component] ?? "")
         }
         batch.ingredients[i] = row
     }
@@ -252,6 +262,7 @@ enum Panel: String, Identifiable {
         if !active || recipe.id != updated.id { open(record) }
         guard active, recipe.id == updated.id else { throw MethodImport.Failure.missing }
         snapshot()
+        updated.normalizeIngredientCase()
         recipe = updated
         selected = patch.batchID
         edit = false

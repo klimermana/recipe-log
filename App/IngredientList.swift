@@ -168,7 +168,9 @@ struct IngredientList: View {
             if let zone { scroll.scrollTo(zone.scrollID) }
         }
         .onChange(of: order) { _, ids in selection.ids.formIntersection(ids) }
-        .onChange(of: titleFocus) { _, id in if let id { scroll.scrollTo("section-\(id)") } }
+        .onChange(of: titleFocus) { _, id in
+            if let id { scroll.scrollTo("section-\(id)") } else { journal.recase() }
+        }
         .onChange(of: amountFocus) { _, id in if let id { scroll.scrollTo("ingredient-\(id)") } }
         .alert(
             pendingRemoval.count == 1 ? "Remove ingredient?" : "Remove \(pendingRemoval.count) ingredients?",
@@ -198,6 +200,7 @@ struct IngredientList: View {
                     text: Binding(get: { section.title }, set: { batch.layout.rename(section.id, to: $0) })
                 )
                 .textFieldStyle(.plain).focused($titleFocus, equals: section.id)
+                .onSubmit { journal.recase() }
             }
             Spacer()
             Button("Select group") {

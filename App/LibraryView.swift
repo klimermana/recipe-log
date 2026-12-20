@@ -54,15 +54,19 @@ struct LibraryView: View {
                             }
                     }
                 }
-                HStack {
-                    Button("New Recipe", systemImage: "plus") { j.open(nil) }.help("Start a new recipe (⌘N)")
-                        .disabled(j.library == nil)
-                    Button("Ingredients", systemImage: "carrot") {
-                        j.noteFor = nil
-                        j.panel = .ingredients
-                    }.help("Notes about ingredients: brands to use or avoid (⇧⌘I)").disabled(j.library == nil)
-                }.padding(.bottom, 12)
             }.navigationSplitViewColumnWidth(min: 190, ideal: 230)
+                .toolbar {
+                    ToolbarItemGroup {
+                        Button("Ingredient Notes", systemImage: "carrot") {
+                            j.noteFor = nil
+                            j.panel = .ingredients
+                        }.help("Notes about ingredients: brands to use or avoid (⇧⌘I)").disabled(
+                            j.library == nil)
+                        Button("New Recipe", systemImage: "square.and.pencil") { j.open(nil) }.help(
+                            "Start a new recipe (⌘N)"
+                        ).disabled(j.library == nil)
+                    }
+                }
         } content: {
             if j.active {
                 List(
@@ -103,10 +107,9 @@ struct LibraryView: View {
                         }
                     }
                 }.navigationSplitViewColumnWidth(min: 150, ideal: 195)
-                    .safeAreaInset(edge: .bottom) {
+                    .toolbar {
                         Button("New Batch", systemImage: "plus") { j.duplicate(j.batch) }.help(
-                            "Start a new batch from the selected batch (⇧⌘N)"
-                        ).padding()
+                            "Start a new batch from the selected batch (⇧⌘N)")
                     }
             } else {
                 Text("No selection").foregroundStyle(.secondary)

@@ -107,7 +107,7 @@ public struct IngredientLayout: Equatable, Sendable {
         var key = 1
         let used = Set(sections.map(\.id))
         while used.contains(key) { key += 1 }
-        sections.append(IngredientSection(id: key, title: title, rows: []))
+        sections.append(IngredientSection(id: key, title: Casing.sentence(title), rows: []))
         move(ids, to: key)
         return key
     }
