@@ -12,8 +12,23 @@ import UniformTypeIdentifiers
         journal?.flush() == false ? .terminateCancel : .terminateNow
     }
 }
+private enum CookbookAppearance: String, CaseIterable {
+    case dark = "Dark"
+    case light = "Light"
+    case system = "System"
+
+    var scheme: ColorScheme? {
+        switch self {
+        case .dark: .dark
+        case .light: .light
+        case .system: nil
+        }
+    }
+}
+
 @main struct RecipeLogApp: App {
     @NSApplicationDelegateAdaptor(ApplicationDelegate.self) private var delegate
+    @AppStorage("cookbookAppearance") private var appearance = CookbookAppearance.dark
     @State private var journal: Journal
     @State private var timers: TimerBoard
     init() {
@@ -28,6 +43,7 @@ import UniformTypeIdentifiers
         Window("Recipe Log", id: "library") {
             LibraryView(journal: journal)
                 .environment(timers)
+                .preferredColorScheme(appearance.scheme)
                 .onAppear {
                     delegate.journal = journal
                     timers.refresh()
@@ -51,9 +67,15 @@ import UniformTypeIdentifiers
             { _ in journal.flush() }
                 .onDisappear { journal.flush() }
         }
+        .windowToolbarStyle(.unified(showsTitle: false))
         .defaultSize(width: 1250, height: 810)
         .onChange(of: phase) { _, new in if new != .active { journal.flush() } }
         .commands {
+            CommandGroup(after: .toolbar) {
+                Picker("Appearance", selection: $appearance) {
+                    ForEach(CookbookAppearance.allCases, id: \.self) { Text($0.rawValue) }
+                }.pickerStyle(.menu)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("New Recipe") { journal.open(nil) }.help("Start a new recipe").keyboardShortcut("n")
                     .disabled(

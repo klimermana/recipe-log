@@ -39,7 +39,7 @@ extension Editor {
                     text: Binding(get: { batch.plan ?? "" }, set: { batch.plan = $0.isEmpty ? nil : $0 }),
                     placeholder: "What are you changing this time, and why?", snapshot: journal.snapshot)
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(
-                .orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                colors.herb.opacity(0.075), in: RoundedRectangle(cornerRadius: 10))
         }
     }
     @ViewBuilder var tastings: some View {

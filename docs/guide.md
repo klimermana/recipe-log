@@ -2,7 +2,9 @@
 
 How to log, compare and refine recipes in Recipe Log. Back to the [README](../README.md).
 
-## Navigation
+## Appearance and navigation
+
+Recipe Log opens in dark mode. Choose **View → Appearance** to use Light, Dark or System. The app remembers your choice.
 
 In the sidebar, click the heart beside **Recipes** to show favorites and click it again to show all recipes. The plus beside **Recipes** starts a recipe. The plus beside the open recipe starts a batch. **Ingredient Notes** and **Archive** are at the bottom.
 
@@ -12,7 +14,7 @@ In the sidebar, click the heart beside **Recipes** to show favorites and click i
 2. Choose **Method**. In a step, type `Heat @oil` and choose an ingredient. Click the green ingredient amount to change its share. Enter a fraction such as `1/3`, choose a preset, or use Rest to assign the unused portion. For example, ⅔ of 150 ml shows **⅔ · 100 ml peanut oil** in the editor. The share scales with the batch. Choose Remove link to delete a duplicate occurrence.
 3. Turn off **Edit** in the toolbar (⌘E) and open **Notes** for cooking notes, ideas for next time and dated tastings. Notes are bullet points: press Return for the next one, and empty bullets are dropped when you move on. Notes are written in Read mode, so you can take them while cooking; Edit mode has only **Ingredients** and **Method**. Use **Add Tasting** as the batch ages. Notes written before bullets show one bullet per line.
 4. Use ⇧⌘N to start a new batch from the batch you are viewing, the newest by default. To go back to an older version, select it first. Use ⇧⌘C to compare any pair.
-5. Choose Scale, then enter a multiplier or a target yield in the original unit. Save the preview as a separate batch. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
+5. Choose **More → Scale**, then enter a multiplier or a target yield in the original unit. Save the preview as a separate batch. Qualitative quantities, temperatures, times and manually typed numbers stay unchanged. Link ingredients for automatic updates. Check plain-text mentions and allocation warnings before cooking.
 
 If you prepare an ingredient in one step and use it in another, link the quantity where you prepare it. For example, link the shallots in “Chop the shallots” and type “Add the chopped shallots” as plain text later. Once earlier steps account for the full amount, later mentions no longer repeat the quantity or trigger a warning. If you linked it twice, click the second amount and choose **Use name only**. The resulting text stays the same if you rename the ingredient.
 

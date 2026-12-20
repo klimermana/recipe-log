@@ -113,12 +113,20 @@ import Testing
             : NSHostingController(rootView: AnyView(LibraryView(journal: journal).environment(board)))
         let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        // This hosting window bypasses RecipeLogApp's unified toolbar configuration.
+        if !notesPanel {
+            window.toolbarStyle = .unified
+        }
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         window.setContentSize(size)
         window.setFrameOrigin(NSPoint(x: -6000, y: -6000))
         window.orderFrontRegardless()
         let end = Date().addingTimeInterval(1.5)
         while Date() < end { CFRunLoopRunInMode(.defaultMode, 0.02, true) }
+        if !notesPanel {
+            window.title = ""
+            window.titleVisibility = .hidden
+        }
         let view = try #require(window.contentView?.superview)
         view.layoutSubtreeIfNeeded()
         let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))

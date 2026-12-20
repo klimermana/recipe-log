@@ -273,12 +273,37 @@ struct IngredientNotesPanel: View {
     }
 }
 
+/// The shoulders turn outward where the tab meets the page.
+private struct PageTab: Shape {
+    func path(in rect: CGRect) -> Path {
+        let radius = min(10, rect.height / 3, rect.width / 4)
+        let left = rect.minX + radius
+        let right = rect.maxX - radius
+        return Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addArc(
+                tangent1End: CGPoint(x: left, y: rect.maxY), tangent2End: CGPoint(x: left, y: rect.minY),
+                radius: radius)
+            path.addArc(
+                tangent1End: CGPoint(x: left, y: rect.minY), tangent2End: CGPoint(x: right, y: rect.minY),
+                radius: radius)
+            path.addArc(
+                tangent1End: CGPoint(x: right, y: rect.minY), tangent2End: CGPoint(x: right, y: rect.maxY),
+                radius: radius)
+            path.addArc(
+                tangent1End: CGPoint(x: right, y: rect.maxY),
+                tangent2End: CGPoint(x: rect.maxX, y: rect.maxY), radius: radius)
+            path.closeSubpath()
+        }
+    }
+}
+
 /// Tabs drawn like folder tabs: the selected one joins the page below it with no dividing line.
 struct FolderTabs<Tab: Hashable>: View {
     let tabs: [(Tab, String)]
     @Binding var selection: Tab
     let paper: Color
-    let tray: Color
+    let accent: Color
     /// Smaller tabs for filters inside a page, such as the method's ingredient groups.
     var compact = false
 
@@ -291,24 +316,18 @@ struct FolderTabs<Tab: Hashable>: View {
     }
 
     private var row: some View {
-        HStack(alignment: .bottom, spacing: 2) {
+        HStack(alignment: .bottom, spacing: compact ? -6 : -8) {
             ForEach(tabs, id: \.0) { tab, title in
                 let selected = tab == selection
                 Button {
                     selection = tab
                 } label: {
                     Text(title).lineLimit(1)
-                        .font(
-                            .system(compact ? .callout : .body, design: .serif)
-                                .weight(selected ? .semibold : .regular)
-                        )
-                        .foregroundStyle(selected ? .primary : .secondary)
-                        .padding(.horizontal, compact ? 12 : 18)
-                        .padding(.vertical, compact ? (selected ? 6 : 4) : (selected ? 8 : 6))
-                        .background(
-                            UnevenRoundedRectangle(topLeadingRadius: 9, topTrailingRadius: 9)
-                                .fill(selected ? paper : tray.opacity(0.55))
-                        )
+                        .font(.system(size: compact ? 13 : 16, weight: .semibold, design: .serif))
+                        .foregroundStyle(selected ? accent : Color.secondary)
+                        .padding(.horizontal, compact ? 18 : 26)
+                        .padding(.vertical, compact ? 7 : 9)
+                        .background(PageTab().fill(selected ? paper : paper.opacity(0.32)))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

@@ -7,17 +7,16 @@ import SwiftUI
 struct CookbookColors {
     var dark: Bool
     var paper: Color {
-        dark ? Color(red: 0.13, green: 0.12, blue: 0.11) : Color(red: 1, green: 0.985, blue: 0.95)
+        dark ? Color(red: 0.135, green: 0.144, blue: 0.137) : Color(red: 0.988, green: 0.984, blue: 0.973)
     }
     var paprika: Color {
-        dark ? Color(red: 1, green: 0.58, blue: 0.43) : Color(red: 0.69, green: 0.21, blue: 0.11)
+        dark ? Color(red: 0.95, green: 0.64, blue: 0.51) : Color(red: 0.64, green: 0.29, blue: 0.19)
     }
-    /// The manila folder behind the page; the selected tab is cut from the page itself.
     var tray: Color {
-        dark ? Color(red: 0.2, green: 0.18, blue: 0.15) : Color(red: 0.91, green: 0.86, blue: 0.75)
+        dark ? Color(red: 0.084, green: 0.095, blue: 0.088) : Color(red: 0.931, green: 0.93, blue: 0.912)
     }
     var herb: Color {
-        dark ? Color(red: 0.69, green: 0.79, blue: 0.53) : Color(red: 0.28, green: 0.39, blue: 0.16)
+        dark ? Color(red: 0.70, green: 0.81, blue: 0.63) : Color(red: 0.31, green: 0.39, blue: 0.29)
     }
     var selection: Color { herb.opacity(dark ? 0.16 : 0.12) }
 }

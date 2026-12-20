@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Align recipe checks with Cook and Timers. Give both buttons visible borders and keep the Timers label visible even when no timers are running.
 - Later plain-text mentions of fully allocated ingredients no longer trigger a warning or repeat the recipe amount.
 - Keep the insertion point stable when typing a new method step and remove the persistent step highlight after leaving Cook.
 - Keep the Ingredients heading on one line by shortening the decorative rule on narrower batch pages.
@@ -18,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 - Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.
 
 ### Added
+- Dark appearance by default, with Light and System options in View → Appearance. Updated the cookbook palette, softened the folder tabs, simplified the sidebar and moved Scale into More.
 - Browse recipes and recent batches in one cookbook-style sidebar. Expand the full history or keep an older selection beside the three newest batches.
 - Choose **Use name only** on an ingredient amount to refer to it again as plain text.
 - Cook with a modest text increase and optional display wakefulness. Click ingredient and method rows to check off multiple items. Checkmarks only appear in Cook mode. Return from the timer strip to an instruction. Select focused ingredient rows with Space and reorder with Command-Option-Up or Down.

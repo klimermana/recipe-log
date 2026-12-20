@@ -71,20 +71,21 @@ struct Editor: View {
                         ]
                         : [(Page.ingredients, "Recipe"), (Page.notes, Page.notes.rawValue)],
                     selection: Binding(get: { shown }, set: { journal.page = $0 }), paper: colors.paper,
-                    tray: colors.paper.opacity(0.6)
+                    accent: colors.herb
                 ).help("Recipe and Notes while reading; Ingredients and Method while editing")
                 Spacer(minLength: 4)
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
-                if !journal.isEditing && shown != .notes {
-                    Toggle("Cook", systemImage: "frying.pan", isOn: $cookMode).toggleStyle(.button)
-                        .accessibilityIdentifier("cookMode")
-                        .help("Enlarge the recipe, check off ingredients and mark the current step")
-                        .padding(.bottom, 6)
-                }
-                healthMenu
-                TimerButton().fixedSize().padding(.bottom, 6)
-            }.padding(.horizontal, 20).padding(.top, 10).background(colors.tray)
+                HStack {
+                    if !journal.isEditing && shown != .notes {
+                        Toggle("Cook", systemImage: "frying.pan", isOn: $cookMode).toggleStyle(.button)
+                            .accessibilityIdentifier("cookMode")
+                            .help("Enlarge the recipe, check off ingredients and mark the current step")
+                    }
+                    healthMenu
+                    TimerButton().fixedSize()
+                }.buttonStyle(.bordered).controlSize(.regular).padding(.bottom, 7)
+            }.padding(.horizontal, 20).padding(.top, 6).background(colors.tray)
             if cooking {
                 cookingControls.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
                     .padding(.vertical, 4).background(colors.paper)
@@ -127,7 +128,7 @@ struct Editor: View {
             }.background(colors.paper)
         }
         .background(colors.tray)
-        .tint(colors.paprika)
+        .tint(colors.herb)
         .onAppear { if journal.recipe.name.isEmpty { naming = true } }
         .onChange(of: journal.timerStep, initial: true) { _, step in
             if let step {

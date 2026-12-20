@@ -15,6 +15,10 @@ extension Editor {
                 HStack(spacing: 8) {
                     Text("BATCH  \(batch.number)").font(.caption.bold()).tracking(1.5).foregroundStyle(
                         colors.paprika)
+                    if !journal.isEditing {
+                        Text("·").foregroundStyle(.secondary)
+                        Text(batch.date, style: .date).font(.callout).foregroundStyle(.secondary)
+                    }
                     if count > 0 {
                         Text("·").foregroundStyle(.secondary)
                         Text(count == 1 ? "1 ingredient" : "\(count) ingredients").font(.callout)
@@ -51,11 +55,13 @@ extension Editor {
                 UnitPicker(value: $batch.yieldUnit, yield: true)
             }
         } else {
-            HStack {
+            HStack(spacing: 16) {
                 TextField("Add a batch title", text: $batch.title).font(.headline).textFieldStyle(.plain)
-                    .focused($titling).fixedSize()
-                Text(batch.date, style: .date)
-                if !batch.yieldAmount.isEmpty { Text("·  Makes \(batch.yieldAmount) \(batch.yieldUnit)") }
+                    .focused($titling)
+                if !batch.yieldAmount.isEmpty {
+                    Text("Makes \(batch.yieldAmount) \(batch.yieldUnit)").foregroundStyle(colors.herb)
+                        .fontWeight(.medium).layoutPriority(1)
+                }
             }
         }
     }

@@ -44,3 +44,5 @@ Append-only. Format: `YYYY-MM-DD — <decision>. Why: <reason>. Rejected: <alter
 2026-12-20 — Treat later plain-text mentions as references to prepared ingredients once previous steps allocate the full quantity. This keeps ordinary instructions readable without storing dismissals or step numbers. Reordering steps or changing portions recalculates the warning. Every linked quantity still counts toward the total.
 
 2026-12-20 — Keep the open recipe’s batches in the recipe sidebar to leave more width for cooking. Show the newest three plus any older selection so shortening the list keeps the active batch in view.
+
+2026-12-20 — Keep the raised folder tabs joined to the page so section selection stays visible in both appearances. Use the native unified toolbar with its title hidden to preserve window controls. Keep the Edit label stable across mode changes. Recipe and batch creation sit beside their respective headings in the combined sidebar.

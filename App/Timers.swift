@@ -163,6 +163,7 @@ struct TimerButton: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: done > 0 ? "bell.fill" : "timer")
+                Text("Timers")
                 if done > 0 {
                     Text("\(done) done").foregroundStyle(.orange).bold()
                 } else if !board.timers.isEmpty {

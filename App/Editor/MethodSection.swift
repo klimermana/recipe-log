@@ -115,11 +115,11 @@ extension Editor {
         }
         if !editing && groups.count > 1 {
             // The same folder tabs as the page, on a folder of their own inside the page.
-            let folder = colors.tray.opacity(0.4)
+            let folder = colors.tray.opacity(0.68)
             VStack(alignment: .leading, spacing: 0) {
                 FolderTabs(
                     tabs: [(String?.none, "All")] + groups.map { (String?.some($0), $0) },
-                    selection: $stepFilter, paper: folder, tray: colors.tray, compact: true
+                    selection: $stepFilter, paper: folder, accent: colors.herb, compact: true
                 ).help("Show only the steps that use one ingredient group")
                 VStack(alignment: .leading, spacing: 14) {
                     steps(editing: false, filter: filter, tagged: tagged)
