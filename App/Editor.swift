@@ -506,9 +506,9 @@ struct BulletList: View {
                                 var next: BulletDraft.Item.ID?
                                 change { next = $0.update(item.id, to: value) }
                                 if let next { focus = next }
-                            })
+                            }), axis: .vertical
                     )
-                    .textFieldStyle(.plain).focused($focus, equals: item.id)
+                    .textFieldStyle(.plain).lineLimit(1...).focused($focus, equals: item.id)
                     .onSubmit {
                         guard !item.text.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                         var next: BulletDraft.Item.ID?
