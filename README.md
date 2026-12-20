@@ -2,7 +2,7 @@
 
 A local kitchen notebook for macOS 15 and newer, for perfecting the dishes you already love. Every cook is a numbered batch: write down what you changed, how it went and what to try next, then start the next batch from it and compare.
 
-![Reading a recipe: ingredients beside the method, with this batch's planned changes on top](docs/images/read.png)
+![Spicy miso ramen in dark mode with recent batches, ingredients and cooking steps](docs/images/read-dark.png)
 
 - **Batches, not versions of a document.** New Batch copies the last one and carries its "Try next time" into "Changes for this batch", so each batch says why it differs.
 - **Compare and History** diff ingredients, steps and tracked values between any two batches. Steps are matched by identity, so inserting one doesn't mark the rest as changed.
@@ -18,9 +18,9 @@ A local kitchen notebook for macOS 15 and newer, for perfecting the dishes you a
 | --- | --- |
 | ![Notes tab with bullet notes and tastings](docs/images/notes.png) | ![Edit mode with grouped ingredients](docs/images/edit.png) |
 
-| Ingredient notes | Dark mode |
+| Ingredient notes | Light mode |
 | --- | --- |
-| ![Ingredient notes panel with brands to use and avoid](docs/images/ingredient-notes.png) | ![Read mode in dark appearance](docs/images/read-dark.png) |
+| ![Ingredient notes panel with brands to use and avoid](docs/images/ingredient-notes.png) | ![Read mode in light appearance](docs/images/read.png) |
 
 Screenshots use invented demo recipes; regenerate them with `SCREENSHOTS=docs/images swift test --filter readmeScreenshots`.
 

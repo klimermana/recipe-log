@@ -69,13 +69,19 @@ import Testing
     ramen.batches[1].ingredients[0].amount = "3"
     ramen.batches[1].values[0].value = "275"
     ramen.batches[1].ingredients[6].amount = "1 1/2"
+    ramen.batches[1].title = "Hotter oil"
+    ramen.batches[1].next = "Try a little more ginger"
+    ramen.batches[1].tastings[0].notes = "The broth tastes balanced and the peppercorns come through."
     ramen.batches[1].notes = "Much more fragrant at 275°F"
     try db.save(ramen, existing: nil)
 
-    for (name, tags) in [("Focaccia", "bread"), ("Chili crisp", "condiment"), ("Braised short ribs", "")] {
+    for (name, tags, ingredient) in [
+        ("Focaccia", "bread", "Bread flour"), ("Chili crisp", "condiment", "Dried chiles"),
+        ("Braised short ribs", "", "Beef short ribs"),
+    ] {
         var other = Recipe(name)
         other.tags = tags
-        other.batches[0].ingredients = [Ingredient(1, "Placeholder", "1", "")]
+        other.batches[0].ingredients = [Ingredient(1, ingredient, "1", "lb")]
         other.nextReferenceID = 2
         try db.save(other, existing: nil)
     }
@@ -123,10 +129,8 @@ import Testing
         window.orderFrontRegardless()
         let end = Date().addingTimeInterval(1.5)
         while Date() < end { CFRunLoopRunInMode(.defaultMode, 0.02, true) }
-        if !notesPanel {
-            window.title = ""
-            window.titleVisibility = .hidden
-        }
+        window.title = ""
+        window.titleVisibility = .hidden
         let view = try #require(window.contentView?.superview)
         view.layoutSubtreeIfNeeded()
         let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
@@ -137,7 +141,7 @@ import Testing
     }
 
     try shoot("read") { $0.isEditing = false }
-    try shoot("notes") { journal in
+    try shoot("notes", dark: true) { journal in
         journal.isEditing = false
         journal.page = .notes
     }
@@ -146,7 +150,7 @@ import Testing
         journal.page = .ingredients
     }
     try shoot("read-dark", dark: true) { $0.isEditing = false }
-    try shoot("ingredient-notes", size: NSSize(width: 820, height: 520), notesPanel: true) {
+    try shoot("ingredient-notes", dark: true, size: NSSize(width: 820, height: 520), notesPanel: true) {
         $0.noteFor = "White miso"
     }
 }
