@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 - Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.
 
 ### Added
+- Compare quantities and tasting notes side by side. Jump from recipe checks to issues, and start a new batch directly from an earlier edit.
 - Fresh, validated exports, recipes-only recovery, single recipe import and export, restore previews and rotating local backups.
 - `recipe-cli` command for scripts and agents: list and show recipes as JSON, create a whole recipe
   (ingredient groups, linked method, notes, tasting and component links) from a JSON spec, add a batch,

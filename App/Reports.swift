@@ -85,6 +85,16 @@ struct CompareView: View {
         _left = State(initialValue: other)
         _right = State(initialValue: journal.batch.id)
     }
+    func outcome(_ batch: Batch) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Batch #\(batch.number)").font(.headline)
+            if let plan = batch.plan, !plan.isEmpty { Text(plan).italic() }
+            ForEach(batch.tastings.filter { !$0.notes.isEmpty }) { tasting in
+                Text(tasting.date.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                Text(tasting.notes)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
     func picker(_ title: String, _ value: Binding<UUID>) -> some View {
         Picker(title, selection: value) {
             ForEach(journal.recipe.batches) { b in Text(b.label).tag(b.id) }
@@ -101,7 +111,13 @@ struct CompareView: View {
             {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ChangeList(diff: Comparison(a, b, names: journal.components.names))
+                        let comparison = Comparison(a, b, names: journal.components.names)
+                        ChangeList(diff: comparison, columns: (a.number, b.number))
+                        HStack(alignment: .top) {
+                            outcome(a)
+                            Divider()
+                            outcome(b)
+                        }
                         Divider()
                         HStack(alignment: .top, spacing: 18) {
                             Text(a.document(notes: true)).frame(maxWidth: .infinity, alignment: .leading)
@@ -116,14 +132,38 @@ struct CompareView: View {
 }
 struct ChangeList: View {
     var diff: Comparison
+    var columns: (Int, Int)?
     var body: some View {
         if let k = diff.factor { Text("Scaled \(Amount.show(k))× · ingredient ratios unchanged").bold() }
-        if diff.changes.isEmpty && diff.factor == nil {
+        if diff.details.isEmpty && diff.factor == nil {
             Text("No ingredient, yield or method changes.").foregroundStyle(.secondary)
         }
-        ForEach(Array(diff.changes.enumerated()), id: \.offset) { _, line in
-            Text(line).foregroundStyle(
-                line.hasPrefix("+ ") ? Color.green : line.hasPrefix("− ") ? Color.red : Color.primary)
+        if let columns, diff.details.contains(where: { $0.before != nil && $0.after != nil }) {
+            Grid(alignment: .leading, horizontalSpacing: 22, verticalSpacing: 8) {
+                GridRow {
+                    Text("Variable")
+                    Text("#\(columns.0)")
+                    Text("#\(columns.1)")
+                    Text("Change")
+                }.font(.headline)
+                ForEach(Array(diff.details.enumerated()), id: \.offset) { _, item in
+                    if let from = item.before, let to = item.after {
+                        GridRow {
+                            Text(item.name)
+                            Text(from)
+                            Text(to)
+                            Text(item.difference ?? "—").bold()
+                        }
+                    }
+                }
+            }.monospacedDigit()
+        }
+        ForEach(Array(diff.details.enumerated()), id: \.offset) { _, item in
+            if columns == nil || item.before == nil || item.after == nil {
+                Text(item.description).foregroundStyle(
+                    item.action == .addition
+                        ? Color.green : item.action == .removal ? Color.red : Color.primary)
+            }
         }
     }
 }

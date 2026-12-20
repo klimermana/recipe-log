@@ -100,3 +100,12 @@ import Testing
     #expect(journal.recipe.id == id)
     #expect(journal.error != nil)
 }
+
+@Test func recipeChecksProvideStableEditorDestinations() {
+    var batch = chili().latest
+    batch.steps.removeLast()
+    batch.values = [TrackedValue(4, "Oil")]
+    batch.ingredients[1].component = ComponentLink(recipe: UUID(), batch: nil)
+    let issues = batch.issues(components: ComponentIndex())
+    #expect(issues.map(\.target) == [.ingredient(1), .ingredient(2), .ingredient(3), .value(4)])
+}

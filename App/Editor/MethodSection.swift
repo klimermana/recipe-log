@@ -42,7 +42,7 @@ extension Editor {
                         batch.values.removeAll { $0.id == id }
                     }.labelStyle(.iconOnly).buttonStyle(.borderless).help(
                         "Stop tracking this value. Steps that still use it show a warning.")
-                }.controlSize(.small)
+                }.controlSize(.small).id("value-\(value.id)")
             }
             Button("Add Value", systemImage: "plus") {
                 _ = addValue(TrackedValue(0, kind: .temperature, "", "°F"))
@@ -87,7 +87,7 @@ extension Editor {
                                 batch: batch.number, step: index + 1)
                         }
                     }
-                }
+                }.id(step.id.uuidString)
             }
         }
     }

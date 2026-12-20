@@ -47,6 +47,15 @@ public struct MethodToken: Sendable {
     }
 }
 
+public struct RecipeIssue: Sendable {
+    public enum Target: Sendable, Equatable {
+        case ingredient(Int)
+        case step(UUID)
+        case value(Int)
+    }
+    public let target: Target
+    public let message: String
+}
 extension Batch {
     func accepts(_ text: String) -> Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -71,24 +80,55 @@ extension Batch {
         return rendered + "\nRecipe amounts: " + mentions.map { $0.label() }.joined(separator: ", ")
     }
     public var warnings: [String] {
-        var problems = [String]()
+        issues().map(\.message)
+    }
+    public func issues(components: ComponentIndex? = nil) -> [RecipeIssue] {
+        var problems = [RecipeIssue]()
+        var tracked = Set<Int>()
         var totals = [Int: Double]()
         for (index, step) in steps.enumerated() {
             let tokens = MethodToken.parse(step.text)
             let prefix = "Step \(index+1): "
             for token in tokens {
                 if let issue = token.problem(in: self) {
-                    problems.append(prefix + issue + " " + token.source)
+                    problems.append(
+                        RecipeIssue(target: .step(step.id), message: prefix + issue + " " + token.source))
+                } else if case .tracked(let id) = token.kind {
+                    tracked.insert(id)
                 } else if case .ingredient(let portion) = token.kind {
                     totals[portion.id, default: 0] += portion.share
                 }
             }
             for item in ingredients where tokens.contains(where: { $0.mentions(item.name) }) {
-                problems.append(prefix + "Check unlinked mention of " + item.name)
+                problems.append(
+                    RecipeIssue(
+                        target: .step(step.id), message: prefix + "Check unlinked mention of " + item.name))
             }
         }
-        for item in ingredients where totals[item.id, default: 0] > 1.00000001 {
-            problems.append("More than 100% allocated for " + item.name)
+        for item in ingredients where !item.name.isEmpty {
+            func flag(_ message: String) {
+                problems.append(RecipeIssue(target: .ingredient(item.id), message: message + item.name))
+            }
+            if let total = totals[item.id] {
+                if total > 1.00000001 { flag("More than 100% allocated for ") }
+                if total < 0.99999999 { flag("Unallocated portion of ") }
+            }
+            if let components {
+                if let link = item.component, !components.contains(link) {
+                    flag("Component unavailable for ")
+                }
+                if !item.amount.isEmpty && Amount.parse(item.amount) == nil {
+                    flag("Check unscaled quantity for ")
+                }
+            }
+        }
+        if components != nil {
+            for value in values where !tracked.contains(value.id) {
+                problems.append(
+                    RecipeIssue(
+                        target: .value(value.id),
+                        message: "Unused tracked value " + (value.name.isEmpty ? value.label : value.name)))
+            }
         }
         return problems
     }

@@ -26,6 +26,35 @@ struct Editor: View {
         if journal.isEditing { return page == .notes ? .ingredients : page }
         return page == .notes ? .notes : .ingredients
     }
+    @State var destination: String?
+    @ViewBuilder var healthMenu: some View {
+        let issues = batch.issues(components: journal.components)
+        if !issues.isEmpty {
+            Menu {
+                ForEach(Array(issues.enumerated()), id: \.offset) { _, issue in
+                    Button(issue.message) {
+                        journal.isEditing = true
+                        switch issue.target {
+                        case .ingredient(let id):
+                            journal.page = .ingredients
+                            destination = "ingredient-\(id)"
+                        case .value(let id):
+                            journal.page = .ingredients
+                            destination = "value-\(id)"
+                        case .step(let id):
+                            journal.page = .method
+                            activeStep = id
+                            destination = id.uuidString
+                        }
+                    }
+                }
+            } label: {
+                Label("\(issues.count)", systemImage: "exclamationmark.triangle")
+            }
+            .fixedSize().help("Review recipe issues and jump to an affected step or ingredient")
+            .accessibilityLabel("Recipe checks, \(issues.count) issues")
+        }
+    }
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom) {
@@ -42,11 +71,21 @@ struct Editor: View {
                 Spacer(minLength: 4)
                 // Keep the popover outside the split view toolbar. On macOS 15 it can
                 // trigger repeated AppKit toolbar reconstruction during window layout.
+                healthMenu
                 TimerButton().fixedSize().padding(.bottom, 6)
             }.padding(.horizontal, 20).padding(.top, 10).background(colors.tray)
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
+                        if journal.isEditing && batch.id != journal.recipe.latest.id {
+                            HStack {
+                                Label(
+                                    "Editing earlier batch #\(batch.number)",
+                                    systemImage: "clock.arrow.circlepath")
+                                Spacer()
+                                Button("Start New Batch From Here") { journal.duplicate(batch) }
+                            }.padding(8).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+                        }
                         header
                         plan
                         switch (journal.isEditing, shown) {
@@ -64,6 +103,12 @@ struct Editor: View {
                     )
                     .frame(maxWidth: .infinity)
                 }.id(shown)
+                    .task(id: destination) {
+                        guard let destination else { return }
+                        await Task.yield()
+                        withAnimation { scroll.scrollTo(destination, anchor: .center) }
+                        self.destination = nil
+                    }
             }.background(colors.paper)
         }
         .background(colors.tray)
