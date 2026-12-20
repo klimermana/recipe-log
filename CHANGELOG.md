@@ -5,6 +5,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.
+
 ### Added
 - `recipe-cli` command for scripts and agents: list and show recipes as JSON, create a whole recipe
   (ingredient groups, linked method, notes, tasting and component links) from a JSON spec, add a batch,

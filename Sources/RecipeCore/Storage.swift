@@ -105,22 +105,24 @@ public typealias Record = LibraryV1.Record
     /// was loaded with; otherwise this throws `Conflict` and changes nothing.
     public func save(_ recipe: Recipe, existing: Record?) throws {
         try locked {
-            if let existing {
-                // A record from a context that `refresh()` replaced would save nothing.
-                guard existing.modelContext === context else { throw Conflict(name: existing.name) }
-                let key = existing.key
-                let fresh = ModelContext(container)
-                let stored = try fresh.fetch(FetchDescriptor<Record>(predicate: #Predicate { $0.key == key }))
-                if stored.first?.data != existing.data { throw Conflict(name: existing.name) }
-            }
+            if let existing { try verify(existing) }
             let record = existing ?? Record()
             try record.update(recipe)
             if existing == nil { context.insert(record) }
             try commit()
         }
     }
+    private func verify(_ existing: Record) throws {
+        // A record from a context that `refresh()` replaced would save nothing.
+        guard existing.modelContext === context else { throw Conflict(name: existing.name) }
+        let key = existing.key
+        let fresh = ModelContext(container)
+        let stored = try fresh.fetch(FetchDescriptor<Record>(predicate: #Predicate { $0.key == key }))
+        if stored.first?.data != existing.data { throw Conflict(name: existing.name) }
+    }
     public func remove(_ record: Record) throws {
         try locked {
+            try verify(record)
             context.delete(record)
             try commit()
         }
@@ -132,11 +134,21 @@ public typealias Record = LibraryV1.Record
             try r.update(recipe)
             return r
         }
-        if let notes = backup.ingredients { try save(IngredientNotebook(notes)) }
         try locked {
-            for r in try records() { context.delete(r) }
-            for r in replacements { context.insert(r) }
-            try commit()
+            let original = try ingredientNotes()
+            let transaction = ModelContext(container)
+            transaction.autosaveEnabled = false
+            let previous = try transaction.fetch(FetchDescriptor<Record>())
+            if let notes = backup.ingredients { try save(IngredientNotebook(notes)) }
+            do {
+                for r in previous { transaction.delete(r) }
+                for r in replacements { transaction.insert(r) }
+                try transaction.save()
+                refresh()
+            } catch {
+                if backup.ingredients != nil { try save(original) }
+                throw error
+            }
         }
     }
     private func commit() throws {

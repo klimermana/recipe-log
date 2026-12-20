@@ -228,6 +228,11 @@ enum Panel: String, Identifiable {
             dirty = false
             undo?.removeAllActions(withTarget: self)
             try reload()
+        } catch let conflict as Library.Conflict {
+            libraryChanged()
+            self.error =
+                "Nothing deleted. Review the updated recipe before deleting it. "
+                + conflict.localizedDescription
         } catch { self.error = error.localizedDescription }
     }
     /// Other recipes that can be used as a component here, by name.
