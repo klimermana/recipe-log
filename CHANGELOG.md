@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - Notes, tastings and "Changes for this batch" bullets wrap long text onto more lines instead of
   scrolling sideways.
+- The cooking timers list shows the least time left first, with finished timers on top.
 - Notes, Try next time, tasting notes and Changes for this batch are bullet points, written in Read
   mode. Edit mode has only Ingredients and Method. Older notes show one bullet per line.
 - Edit is one toolbar toggle (⌘E); turning it off reads the recipe.

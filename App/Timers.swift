@@ -7,7 +7,6 @@ import SwiftUI
 @Observable @MainActor final class TimerBoard {
     private(set) var timers = [CookingTimer]()
     var isPresented = false
-    var focusID: UUID?
     private var alarm: Task<Void, Never>?
     private let key = "recipeLog.activeCookingTimers"
     private let defaults: UserDefaults
@@ -27,7 +26,6 @@ import SwiftUI
                 && old.instruction == timer.instruction && old.duration == timer.duration
         }
         if existing == nil { timers.append(timer) }
-        focusID = existing?.id ?? timer.id
         isPresented = true
         refresh()
     }
@@ -45,6 +43,12 @@ import SwiftUI
         timers.removeAll { $0.id == id }
         refresh()
     }
+    /// Least time left first; finished timers have none. Ties keep the order they were started.
+    func ordered(at now: Date) -> [CookingTimer] {
+        timers.enumerated().sorted {
+            ($0.element.remaining(at: now), $0.offset) < ($1.element.remaining(at: now), $1.offset)
+        }.map(\.element)
+    }
     func refresh() {
         alarm?.cancel()
         alarm = nil
@@ -54,7 +58,6 @@ import SwiftUI
             if let next = timers[i].nextAlert, next <= now, timers[i].advance(at: now) { notify = true }
         }
         if notify {
-            focusID = nil
             NSSound.beep()
             if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
         }
@@ -129,7 +132,6 @@ struct TimerButton: View {
         @Bindable var board = board
         let done = board.timers.filter(\.finished).count
         Button {
-            board.focusID = nil
             board.isPresented.toggle()
         } label: {
             HStack(spacing: 4) {
@@ -152,7 +154,7 @@ struct TimerButton: View {
                 } else {
                     ScrollView {
                         VStack(spacing: 10) {
-                            ForEach(board.timers.sorted { priority($0) > priority($1) }) { timer in
+                            ForEach(board.ordered(at: .now)) { timer in
                                 Divider()
                                 timerRow(timer)
                             }
@@ -161,9 +163,6 @@ struct TimerButton: View {
                 }
             }.padding().frame(width: 380)
         }
-    }
-    func priority(_ timer: CookingTimer) -> Int {
-        timer.id == board.focusID ? 2 : (timer.finished ? 1 : 0)
     }
     func timerRow(_ timer: CookingTimer) -> some View {
         VStack(alignment: .leading, spacing: 6) {

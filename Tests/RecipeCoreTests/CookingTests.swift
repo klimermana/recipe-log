@@ -143,12 +143,29 @@ import Testing
     restored.start(link(batch, 1))
     restored.start(link(UUID(), 0))
     restored.start(link(batch, 0))
-    #expect(restored.focusID == timer.id)
     #expect(restored.timers.first?.paused != nil)
     #expect(restored.timers.count == 3)
     restored.remove(timer.id)
     restored.start(link(batch, 0))
     #expect(restored.timers.count == 3)
-    #expect(restored.focusID != timer.id)
     for entry in restored.timers { restored.remove(entry.id) }
+}
+
+@Test @MainActor func timersListLeastTimeLeftFirst() throws {
+    let suite = "TimerTests." + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let board = TimerBoard(defaults: defaults)
+    func timer(_ text: String) throws -> CookingTimer {
+        CookingTimer(
+            recipe: text, batch: 1, step: 1, instruction: text,
+            time: try #require(CookingTime.find(in: text).first))
+    }
+    for text in ["10 minutes", "5 minutes", "20 minutes"] { board.start(try timer(text)) }
+    #expect(board.ordered(at: .now).map(\.recipe) == ["5 minutes", "10 minutes", "20 minutes"])
+    let paused = try #require(board.timers.first { $0.recipe == "10 minutes" })
+    board.pause(paused.id)
+    let later = Date.now.addingTimeInterval(1000)
+    #expect(board.ordered(at: later).map(\.recipe) == ["5 minutes", "20 minutes", "10 minutes"])
+    for entry in board.timers { board.remove(entry.id) }
 }
