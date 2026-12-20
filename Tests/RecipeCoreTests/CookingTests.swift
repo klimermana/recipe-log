@@ -169,3 +169,21 @@ import Testing
     #expect(board.ordered(at: later).map(\.recipe) == ["5 minutes", "20 minutes", "10 minutes"])
     for entry in board.timers { board.remove(entry.id) }
 }
+
+@Test @MainActor func timerNavigationFollowsStepIdentityAfterReordering() throws {
+    let database = try Library(memory: true)
+    var recipe = chili()
+    let first = recipe.latest
+    let step = first.steps[0]
+    let time = try #require(CookingTime.find(in: "5 minutes").first)
+    let timer = CookingTimer(
+        recipe: recipe.name, batch: 1, step: 1, instruction: step.text, time: time,
+        source: .init(batchID: first.id, stepID: step.id, index: 0))
+    recipe.duplicate()
+    recipe.batches[0].steps.reverse()
+    try database.save(recipe, existing: nil)
+    let journal = Journal(store: database)
+    journal.locate(timer)
+    #expect(journal.selected == first.id && journal.timerStep == step.id)
+    #expect(!journal.isEditing)
+}

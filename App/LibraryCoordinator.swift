@@ -17,6 +17,7 @@ enum Panel: String, Identifiable {
     var hasOpenRecipe = false
     var panel: Panel?
     var importedMethodID: UUID?
+    var timerStep: UUID?
     var error: String?
     var confirmDelete = false
     var search = ""

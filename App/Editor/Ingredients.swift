@@ -14,18 +14,19 @@ extension Editor {
             let sections = batch.layout.sections
             ForEach(sections) { section in
                 if section.id != 0 || (sections.count > 1 && !section.rows.isEmpty) {
-                    Text(section.label).font(.headline).foregroundStyle(colors.herb)
+                    Text(section.label).font(cooking ? .title : .headline).foregroundStyle(colors.herb)
                 }
                 ForEach(section.rows) { i in
                     HStack(alignment: .top, spacing: 8) {
+                        if cooking { check(i) }
                         Text(i.amount + " " + i.unit).monospacedDigit().bold().frame(
                             width: 78, alignment: .trailing
                         ).foregroundStyle(colors.paprika)
                         if i.prep.isEmpty {
-                            Text(i.name).font(.headline)
+                            Text(i.name).font(cooking ? .title2 : .headline)
                         } else {
                             Text(
-                                "\(Text(i.name).font(.headline))\n\(Text(i.prep).foregroundStyle(.secondary))"
+                                "\(Text(i.name).font(cooking ? .title2 : .headline))\n\(Text(i.prep).foregroundStyle(.secondary))"
                             )
                         }
                         if let link = i.component {

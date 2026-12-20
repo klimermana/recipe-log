@@ -277,6 +277,7 @@ struct MethodText: NSViewRepresentable {
         }
         let caret = coordinator.model == nil ? value.length : view.selectedRange().location
         view.textStorage?.setAttributedString(value)
+        view.setAccessibilityHelp(batch.render(text))
         let safe = StepInsertion(
             text: value.string, selection: NSRange(location: min(caret, value.length), length: 0))
         view.setSelectedRange(NSRange(location: NSMaxRange(safe.replacement), length: 0))

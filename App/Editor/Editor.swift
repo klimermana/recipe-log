@@ -13,6 +13,11 @@ struct Editor: View {
         case method = "Method"
         case notes = "Notes"
     }
+    @State var cookMode = false
+    @State var checked = Set<Int>()
+    @State var currentStep: UUID?
+    @State var preventSleep = false
+    @State var activity: NSObjectProtocol?
     var page: Page { journal.page }
     @State var stepFilter: String?
     @State var activeStep: UUID?
@@ -74,6 +79,10 @@ struct Editor: View {
                 healthMenu
                 TimerButton().fixedSize().padding(.bottom, 6)
             }.padding(.horizontal, 20).padding(.top, 10).background(colors.tray)
+            if !journal.isEditing && shown != .notes {
+                cookingControls.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
+                    .padding(.vertical, 4)
+            }
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -114,6 +123,14 @@ struct Editor: View {
         .background(colors.tray)
         .tint(colors.paprika)
         .onAppear { if journal.recipe.name.isEmpty { naming = true } }
+        .onChange(of: journal.timerStep, initial: true) { _, step in
+            if let step {
+                stepFilter = nil
+                currentStep = step
+                destination = step.uuidString
+                journal.timerStep = nil
+            }
+        }
         .onChange(of: journal.renaming, initial: true) { _, request in
             switch request {
             case .recipe: naming = true
@@ -140,6 +157,6 @@ struct Editor: View {
                 heading("Method")
                 method(editing: false)
             }.frame(maxWidth: .infinity, alignment: .leading)
-        }.textSelection(.enabled)
+        }.font(cooking ? .title2 : .body).textSelection(.enabled)
     }
 }

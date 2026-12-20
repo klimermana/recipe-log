@@ -72,8 +72,8 @@ public struct CookingTime: Equatable, Sendable {
 public struct CookingTimer: Identifiable, Codable, Sendable {
     public let id: UUID
     public struct Source: Codable, Equatable, Sendable {
-        let batchID: UUID
-        let stepID: UUID
+        public let batchID: UUID
+        public let stepID: UUID
         let index: Int
         public init(batchID: UUID, stepID: UUID, index: Int) {
             self.batchID = batchID

@@ -165,6 +165,7 @@ struct LibraryView: View {
                 }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { TimerStrip(journal: journal) }
         .onAppear { journal.undo = undo }
         .background {
             Button("Find") {

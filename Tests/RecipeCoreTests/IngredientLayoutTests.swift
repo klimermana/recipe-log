@@ -104,3 +104,33 @@ import Testing
     b.layout.moveGroup(oil, before: nil)
     #expect(b.stepGroups == ["Aromatics", "Oil"])
 }
+
+@Test func repeatedStructuralEditsPreserveReferencesAndRoundTrip() throws {
+    var recipe = groupedRecipe()
+    let original = recipe.latest
+    let labels = original.steps.map { original.render($0.text) }
+    var seed: UInt64 = 42
+    func pick(_ count: Int) -> Int {
+        seed = seed &* 6_364_136_223_846_793_005 &+ 1
+        return Int((seed >> 32) % UInt64(count))
+    }
+    for index in 0..<400 {
+        var layout = recipe.latest.layout
+        let sections = layout.sections
+        let group = sections[pick(sections.count)].id
+        let ids: Set<Int> = [1 + pick(28), 1 + pick(28)]
+        switch pick(5) {
+        case 0: layout.addGroup("New \(index)", including: ids)
+        case 1: layout.removeGroup(group)
+        case 2: layout.moveGroup(group, before: sections[pick(sections.count)].id)
+        case 3: layout.move(ids, to: group)
+        default: layout.nudge(ids, up: pick(2) == 0)
+        }
+        recipe.batches[0].layout = layout
+        let batch = recipe.latest
+        #expect(batch.ingredients.map(\.id).sorted() == Array(1...28))
+        #expect(batch.steps.map { batch.render($0.text) } == labels)
+        let data = try JSONEncoder().encode(Backup([recipe]))
+        #expect(try Backup.read(data).recipes.first == recipe)
+    }
+}

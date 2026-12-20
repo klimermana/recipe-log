@@ -109,6 +109,14 @@ struct IngredientList: View {
         let choices = journal.componentChoices
         VStack(alignment: .leading, spacing: 6) {
             HStack {
+                if !selected.isEmpty {
+                    Button("Move selected up", systemImage: "arrow.up") {
+                        change { $0.nudge(selected, up: true) }
+                    }.keyboardShortcut(.upArrow, modifiers: [.command, .option]).labelStyle(.iconOnly)
+                    Button("Move selected down", systemImage: "arrow.down") {
+                        change { $0.nudge(selected, up: false) }
+                    }.keyboardShortcut(.downArrow, modifiers: [.command, .option]).labelStyle(.iconOnly)
+                }
                 Button("Add Group", systemImage: "folder.badge.plus") { createGroup() }.help(
                     "Create an empty group and name it")
                 Spacer()
@@ -179,7 +187,10 @@ struct IngredientList: View {
         ) { ids in
             Button("Cancel", role: .cancel) {}.help("Keep these ingredients")
             Button("Remove", role: .destructive) {
+                let index = order.firstIndex(where: ids.contains) ?? 0
                 change { $0.remove(ids) }
+                let remaining = batch.ingredients
+                amountFocus = remaining.isEmpty ? nil : remaining[min(index, remaining.count - 1)].id
                 selection = RowSelection()
             }.help("Remove these ingredients from this batch")
         } message: { _ in
@@ -288,6 +299,13 @@ struct IngredientList: View {
                 selection.click(item.id, order: order, command: toggle, shift: shift)
             }
         )
+        .focusable()
+        .onKeyPress(.space) {
+            selection.click(item.id, order: order, command: true, shift: false)
+            return .handled
+        }
+        .accessibilityAction(named: "Move up") { change { $0.nudge(ids, up: true) } }
+        .accessibilityAction(named: "Move down") { change { $0.nudge(ids, up: false) } }
         .accessibilityAction(named: "Toggle selection") {
             selection.click(item.id, order: order, command: true, shift: false)
         }

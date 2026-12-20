@@ -71,8 +71,17 @@ extension Editor {
             let tags = tagged[step.id] ?? []
             if filter == nil || tags.contains(filter!) {
                 HStack(alignment: .top, spacing: 10) {
-                    Text("\(index + 1)").bold().frame(width: 25, height: 25).foregroundStyle(colors.paper)
-                        .background(colors.herb, in: Circle())
+                    if cooking {
+                        Button {
+                            currentStep = step.id
+                        } label: {
+                            Text("\(index + 1)").font(.title2.bold()).frame(width: 36, height: 36)
+                        }.accessibilityLabel("Mark step \(index+1) as current").accessibilityAddTraits(
+                            currentStep == step.id ? .isSelected : [])
+                    } else {
+                        Text("\(index + 1)").bold().frame(width: 25, height: 25).foregroundStyle(colors.paper)
+                            .background(colors.herb, in: Circle())
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         if !tags.isEmpty {
                             Text(tags.joined(separator: " · ")).font(.caption.weight(.medium))
@@ -84,10 +93,13 @@ extension Editor {
                             TimedInstruction(
                                 batchID: batch.id, stepID: step.id, text: batch.render(step.text),
                                 recipe: journal.recipe.name,
-                                batch: batch.number, step: index + 1)
+                                batch: batch.number, step: index + 1, large: cooking)
                         }
                     }
-                }.id(step.id.uuidString)
+                }.padding(cooking ? 8 : 0).background(
+                    !editing && currentStep == step.id ? Color.accentColor.opacity(0.16) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 10)
+                ).id(step.id.uuidString)
             }
         }
     }

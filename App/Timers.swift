@@ -59,7 +59,11 @@ import SwiftUI
         }
         if notify {
             NSSound.beep()
-            if !NSApp.isActive { NSApp.requestUserAttention(.informationalRequest) }
+            if !NSApp.isActive {
+                NSApp.requestUserAttention(.informationalRequest)
+            } else {
+                isPresented = true
+            }
         }
         if timers.isEmpty {
             isPresented = false
@@ -85,6 +89,7 @@ struct TimedInstruction: View {
     let recipe: String
     let batch: Int
     let step: Int
+    let large: Bool
     var body: some View {
         let times = CookingTime.find(in: text)
         Text(linked(times)).help(
@@ -93,7 +98,7 @@ struct TimedInstruction: View {
                     + Duration.seconds($0.seconds).formatted(
                         .units(allowed: [.hours, .minutes, .seconds], width: .wide))
             }.joined(separator: " • ")
-        ).font(.title3).lineSpacing(4)
+        ).font(large ? .title : .title3).lineSpacing(large ? 8 : 4)
             .environment(
                 \.openURL,
                 OpenURLAction { url in
