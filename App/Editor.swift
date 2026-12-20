@@ -328,7 +328,7 @@ struct Editor: View {
         let groups = b.layout.sections.map(\.title).filter { title in
             tagged.values.contains { $0.contains(title) } && seen.insert(title).inserted
         }
-        let filter = editing ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
+        let filter = editing || groups.count < 2 ? nil : stepFilter.flatMap { groups.contains($0) ? $0 : nil }
         if editing {
             Text("Type @ to insert an ingredient. Click a green amount to change its share.").foregroundStyle(
                 .secondary)

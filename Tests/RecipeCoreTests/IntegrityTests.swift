@@ -62,3 +62,41 @@ import Testing
     #expect(board.timers.count == 2)
     for timer in board.timers { board.remove(timer.id) }
 }
+
+@Test func unchangedImportedStepsRetainIdentityAcrossInsertions() throws {
+    var recipe = Recipe("Soup")
+    let input = #"{"ingredients":[{"id":1,"name":"Salt"}],"steps":["Mix [1].","Rest."]}"#
+    let spec = try JSONDecoder().decode(BatchSpec.self, from: Data(input.utf8))
+    try spec.append(to: &recipe, library: [])
+    let first = recipe.latest
+    try spec.append(to: &recipe, library: [])
+    #expect(Comparison(first, recipe.latest).changes.isEmpty)
+    let extra = input.replacingOccurrences(of: "\"Mix", with: "\"Heat.\",\"Mix")
+    try JSONDecoder().decode(BatchSpec.self, from: Data(extra.utf8)).append(to: &recipe, library: [])
+    #expect(Array(recipe.latest.steps.dropFirst()) == first.steps)
+    let explicit = input.replacingOccurrences(
+        of: "\"steps\"", with: "\"stepIDs\":[\"\(first.steps[0].id)\",null],\"steps\""
+    ).replacingOccurrences(of: "Mix", with: "Stir")
+    try JSONDecoder().decode(BatchSpec.self, from: Data(explicit.utf8)).append(to: &recipe, library: [])
+    #expect(recipe.latest.steps.first?.id == first.steps.first?.id)
+}
+@Test func scalingRetainsDetailedLinkAndUnlinkChanges() {
+    let original = chili().latest
+    var scaled = original.scaled(2)
+    scaled.ingredients[0].component = ComponentLink(recipe: UUID(), batch: nil)
+    #expect(Comparison(original, scaled).changes.contains { $0.contains("linked to") })
+    #expect(Comparison(scaled, original).changes.contains { $0.contains("unlinked") })
+}
+@Test @MainActor func deletedComponentBatchDoesNotOpenAnotherBatch() throws {
+    let library = try Library(memory: true)
+    var component = Recipe("Stock")
+    let link = ComponentLink(recipe: component.id, batch: ComponentIndex([component]).latest(component.id))
+    component.deleteBatch(component.latest.id)
+    try library.save(component, existing: nil)
+    let journal = Journal(store: library)
+    journal.open(nil)
+    let id = journal.recipe.id
+    journal.open(link)
+    #expect(journal.recipe.id == id)
+    #expect(journal.error != nil)
+}

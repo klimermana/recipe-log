@@ -256,7 +256,13 @@ enum Panel: String, Identifiable {
         snapshot()
         batch.ingredients[i].component = ref.map { ComponentLink(recipe: link.recipe, batch: $0) }
     }
-    func open(_ link: ComponentLink) { open(recipe: link.recipe, batch: link.batch) }
+    func open(_ link: ComponentLink) {
+        guard components.contains(link) else {
+            error = "This component batch is unavailable. Choose a replacement in Edit mode."
+            return
+        }
+        open(recipe: link.recipe, batch: link.batch)
+    }
     func open(recipe id: UUID, batch: UUID?) {
         guard let record = records.first(where: { $0.key == id }) else { return }
         open(record)

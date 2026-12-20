@@ -15,6 +15,7 @@ struct ComponentBadge: View {
 
     private var label: String {
         guard journal.components.names[link.recipe] != nil else { return "⚠ recipe removed" }
+        if link.batch != nil && !journal.components.contains(link) { return "⚠ batch removed" }
         return link.number.map { "↗ #\($0)" } ?? "↗ no batch"
     }
 
@@ -23,7 +24,8 @@ struct ComponentBadge: View {
         if editable {
             Menu(label) {
                 if let name {
-                    Button("Open \(name)") { journal.open(link) }.help("Go to the batch used here")
+                    Button("Open \(name)") { journal.open(link) }.disabled(!journal.components.contains(link))
+                        .help("Go to the batch used here")
                     Divider()
                     ForEach((journal.components.batches[link.recipe] ?? []).reversed()) { ref in
                         Toggle(
@@ -40,7 +42,9 @@ struct ComponentBadge: View {
                 name.map { "Batch of \($0) used here. Click to open or choose another batch." }
                     ?? "The linked recipe was deleted")
         } else {
-            Button(label) { journal.open(link) }.buttonStyle(.link).disabled(name == nil).help(
+            Button(label) { journal.open(link) }.buttonStyle(.link).disabled(
+                !journal.components.contains(link)
+            ).help(
                 name.map { "Open the \($0) batch used here" } ?? "The linked recipe was deleted")
         }
     }

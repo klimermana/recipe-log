@@ -54,3 +54,12 @@ A file argument of `-` reads standard input, and `--store PATH` works on another
 ```
 
 Steps refer to ingredients by ID: `[1]` uses all of ingredient 1 and `[1:⅓]` a share of it. The app checks that the recipe and batch exist, that the ingredients still match and that the batch has no method yet, then imports and opens the Method tab. Use ⌘Z to undo. Method files contain personal recipe data; keep them out of source control.
+### Matching instructions across batches
+
+An optional `stepIDs` array accepts one UUID or null per step. Use an existing step UUID from `show` to record an edit. Without a supplied identity, unchanged instructions reuse IDs in occurrence order. New text gets a new identity. Only referenced tracked values carry over through `add-batch`.
+
+### Local recovery
+
+On activation, a nonempty library gets up to seven daily and four weekly snapshots beside the store. File → Automatic Backups shows the most recent date and opens the folder. A separate snapshot is saved before each full restore and retained until you remove it. Keep separate off-device backups. These files contain your personal recipes.
+
+Full export requires readable recipes and ingredient notes. Export Recipes Without Ingredient Notes omits the notebook and preserves existing notes on restore. Export Selected Recipe includes all its batches. Use Recover One Recipe to import a single recipe without replacing the library. If the recipe already exists, recovery creates a copy. Linked recipes remain separate.

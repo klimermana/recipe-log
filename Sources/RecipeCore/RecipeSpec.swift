@@ -16,6 +16,7 @@ public struct BatchSpec: Codable, Sendable {
     public var yieldUnit: String?
     public var ingredients: [IngredientSpec]
     public var steps: [String]
+    public var stepIDs: [UUID?]?
     public var notes: [String]?
     public var next: [String]?
     /// One dated tasting, as bullets.
@@ -34,6 +35,7 @@ public struct IngredientSpec: Codable, Sendable {
 }
 
 public enum SpecError: LocalizedError, Equatable {
+    case invalidStepIDs
     case emptyName
     case noIngredients
     case badID(Int)
@@ -47,6 +49,7 @@ public enum SpecError: LocalizedError, Equatable {
     case unknownArt(String)
     public var errorDescription: String? {
         switch self {
+        case .invalidStepIDs: "Provide one step ID or null per step. IDs must be unique."
         case .emptyName: "The recipe needs a name."
         case .noIngredients: "The batch needs at least one ingredient."
         case .badID(let id): "Ingredient ID \(id) must be a positive whole number."
@@ -134,7 +137,24 @@ extension BatchSpec {
         }
         b.ingredientHeaders = nil
         b.layout = b.layout
-        b.steps = steps.isEmpty ? [Step()] : steps.map(Step.init)
+        let explicit = stepIDs?.compactMap { $0 } ?? []
+        guard (stepIDs?.count ?? steps.count) == steps.count, Set(explicit).count == explicit.count else {
+            throw SpecError.invalidStepIDs
+        }
+        var reserved = Set(explicit)
+        b.steps = steps.enumerated().map { index, text in
+            var step = Step(text)
+            if let id = stepIDs?[index] {
+                step.id = id
+            } else if let previous = base.steps.first(where: { $0.text == text && !reserved.contains($0.id) })
+            {
+                step.id = previous.id
+                reserved.insert(previous.id)
+            }
+            return step
+        }
+        if b.steps.isEmpty { b.steps = [Step()] }
+        b.values = base.values.filter { value in steps.contains { $0.contains(value.token) } }
         for (n, text) in steps.enumerated() {
             let rendered = b.render(text)
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,

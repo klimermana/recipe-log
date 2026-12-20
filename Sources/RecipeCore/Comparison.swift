@@ -59,6 +59,15 @@ public struct Comparison: Sendable {
                         j.name + ": " + name(from) + " " + number(from) + " → " + name(to) + " " + number(to))
                 }
                 rest.component = to
+            } else if i.component != j.component {
+                if let link = j.component {
+                    changes.append(
+                        j.name + ": linked to " + (names[link.recipe] ?? "another recipe")
+                            + (link.number.map { " #" + String($0) } ?? ""))
+                } else {
+                    changes.append(j.name + ": unlinked")
+                }
+                rest.component = j.component
             }
             if rest != j && factor == nil { changes.append(description(i) + " → " + description(j)) }
             if i != j && (factor == nil || i.component != j.component) { changed.append(j.name) }

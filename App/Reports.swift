@@ -72,7 +72,9 @@ struct CompareView: View {
     @State var right: UUID
     init(j: Journal) {
         self.j = j
-        let other = j.batch.parent ?? j.recipe.batches.last(where: { $0.id != j.batch.id })?.id ?? j.batch.id
+        let other =
+            j.recipe.base(of: j.batch)?.id ?? j.recipe.batches.last(where: { $0.id != j.batch.id })?.id
+            ?? j.batch.id
         _left = State(initialValue: other)
         _right = State(initialValue: j.batch.id)
     }

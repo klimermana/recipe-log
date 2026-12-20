@@ -79,6 +79,10 @@ public struct ComponentIndex: Sendable {
         for key in uses.keys { uses[key]?.removeAll { $0.recipe == id } }
     }
 
+    public func contains(_ link: ComponentLink) -> Bool {
+        guard let choices = batches[link.recipe] else { return false }
+        return link.batch.map { id in choices.contains { $0.id == id } } ?? false
+    }
     public func latest(_ recipe: UUID) -> BatchRef? { batches[recipe]?.last }
 
     /// Dish batches that used this component batch, newest first.
