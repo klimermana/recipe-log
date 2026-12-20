@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Correct decimal-comma timers, edited countdowns, broken method warnings and sidebar order after changing dates. Reject ambiguous backups.
 - Deletion refuses stale recipes. Failed restores preserve ingredient notes and recipes.
 
 ### Added

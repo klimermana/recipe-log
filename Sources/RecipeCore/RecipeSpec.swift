@@ -109,7 +109,7 @@ extension BatchSpec {
         guard !ingredients.isEmpty else { throw SpecError.noIngredients }
         var seen = Set<Int>()
         for item in ingredients {
-            guard item.id > 0, item.id < Int.max - 1 else { throw SpecError.badID(item.id) }
+            guard item.id > 0, item.id < Int.max - 2 else { throw SpecError.badID(item.id) }
             guard seen.insert(item.id).inserted else { throw SpecError.duplicateID(item.id) }
         }
         // Rows of one group sit together, ungrouped rows first, groups in order of first use.

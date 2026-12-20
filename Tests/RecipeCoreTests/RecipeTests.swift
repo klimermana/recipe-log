@@ -210,7 +210,7 @@ func chili() -> Recipe {
     #expect(a.warnings.isEmpty)
     var orphaned = a
     orphaned.values.removeLast()
-    #expect(orphaned.warnings == ["A step uses a tracked value that was removed"])
+    #expect(orphaned.warnings == ["Step 1: Missing tracked value [v5]"])
     #expect(a.scaled(2).values == a.values)
     r.duplicate()
     var b = r.latest

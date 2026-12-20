@@ -8,7 +8,9 @@ public enum Amount {
     public static func parse(_ input: String) -> Double? {
         let s = input.trimmingCharacters(in: .whitespacesAndNewlines)
         func number(_ token: String) -> Double? {
-            guard let n = Double(token), n.isFinite, n >= 0, n <= 1e12 else { return nil }
+            guard let n = Double(token.replacingOccurrences(of: ",", with: ".")), n.isFinite, n >= 0,
+                n <= 1e12
+            else { return nil }
             return n
         }
         if let last = s.last, let v = glyphs[last] {
@@ -131,24 +133,36 @@ public struct Batch: Codable, Identifiable, Equatable, Sendable {
         return rendered + "\nRecipe amounts: " + mentions.map { $0.label() }.joined(separator: ", ")
     }
     public var warnings: [String] {
-        let method = steps.map(\.text).joined(separator: "\n")
+        var problems = [String]()
         var totals = [Int: Double]()
-        for match in method.matches(of: /\[([0-9]+)(?::([^\]]+))?\]/) {
-            if let key = Int(match.1) { totals[key, default: 0] += Amount.parse(String(match.2 ?? "1")) ?? 0 }
-        }
-        let known = Set(values.map(\.id))
-        let missing = method.matches(of: /\[v([0-9]+)\]/).contains { Int($0.1).map(known.contains) != true }
-        return (missing ? ["A step uses a tracked value that was removed"] : [])
-            + ingredients.compactMap { item in
-                guard !item.name.isEmpty else { return nil }
-                if totals[item.id, default: 0] > 1.00000001 {
-                    return "More than 100% allocated for " + item.name
+        for (index, step) in steps.enumerated() {
+            let prefix = "Step \(index+1): "
+            for match in step.text.matches(of: /\[([0-9]+)(?::([^\]]+))?\]/) {
+                guard let portion = Portion(String(match.0)) else {
+                    problems.append(prefix + "Invalid portion")
+                    continue
                 }
-                if method.localizedCaseInsensitiveContains(item.name) {
-                    return "Check unlinked mention of " + item.name
+                guard ingredients.contains(where: { $0.id == portion.id && !$0.name.isEmpty }) else {
+                    problems.append(prefix + "Missing ingredient " + String(match.0))
+                    continue
                 }
-                return nil
+                totals[portion.id, default: 0] += portion.share
             }
+            for match in step.text.matches(of: /\[v([0-9]+)\]/)
+            where !values.contains(where: { $0.id == Int(match.1) }) {
+                problems.append(prefix + "Missing tracked value " + String(match.0))
+            }
+            for item in ingredients
+            where !item.name.isEmpty
+                && step.text.range(
+                    of: "\\b" + NSRegularExpression.escapedPattern(for: item.name) + "\\b",
+                    options: [.regularExpression, .caseInsensitive]) != nil
+            { problems.append(prefix + "Check unlinked mention of " + item.name) }
+        }
+        for item in ingredients where totals[item.id, default: 0] > 1.00000001 {
+            problems.append("More than 100% allocated for " + item.name)
+        }
+        return problems
     }
     public func document(notes include: Bool) -> String {
         var lines = [label, "Yield: " + yieldAmount + " " + yieldUnit, "", "INGREDIENTS"]
@@ -245,10 +259,24 @@ public struct Backup: Codable, Sendable {
         guard backup.version == 1, Set(backup.recipes.map(\.id)).count == backup.recipes.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        if let notes = backup.ingredients, Set(notes.map(\.id)).count != notes.count {
+            throw CocoaError(.fileReadCorruptFile)
+        }
         for r in backup.recipes {
+            var preceding = Set<UUID>()
+            for batch in r.batches {
+                if let parent = batch.parent, !preceding.contains(parent) {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                preceding.insert(batch.id)
+            }
+            guard Set(r.batches.map(\.number)).count == r.batches.count,
+                Set(r.batches.flatMap { $0.ingredients.map(\.id) }).isDisjoint(
+                    with: r.batches.flatMap { $0.values.map(\.id) })
+            else { throw CocoaError(.fileReadCorruptFile) }
             let ids = Set(r.batches.map(\.id))
             guard !ids.isEmpty, ids.count == r.batches.count,
-                r.nextKey > 0, r.nextKey < Int.max,
+                r.nextKey > 0, r.nextKey < Int.max - 1,
                 r.batches.allSatisfy({ b in
                     b.validHeaders && b.number > 0 && b.number < Int.max
                         && (b.parent.map(ids.contains) ?? true)

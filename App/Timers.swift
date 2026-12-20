@@ -20,7 +20,7 @@ import SwiftUI
     }
     func start(_ timer: CookingTimer) {
         let existing = timers.first { old in
-            if let source = old.source { return source == timer.source }
+            if let source = old.source { return source == timer.source && old.duration == timer.duration }
             // Timers saved before source IDs were introduced.
             return old.recipe == timer.recipe && old.batch == timer.batch && old.step == timer.step
                 && old.instruction == timer.instruction && old.duration == timer.duration

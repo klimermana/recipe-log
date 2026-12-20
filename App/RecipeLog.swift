@@ -120,8 +120,8 @@ enum Panel: String, Identifiable {
             components.update(recipe)
             if record == nil {
                 try reload()
-            } else if let record {
-                if records.first?.key != record.key { records.sort { $0.last > $1.last } }
+            } else {
+                records.sort { $0.last > $1.last }
             }
             dirty = false
             return true

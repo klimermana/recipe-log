@@ -12,10 +12,10 @@ public struct CookingTime: Equatable, Sendable {
     ]
     private static let pattern: NSRegularExpression = {
         let n =
-            #"(?:\d+(?:\.\d+)?\s*[¼½¾⅓⅔⅛⅜⅝⅞]|\d+(?:\s+\d+)?/\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]|(?:one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|an?)\b)"#
+            #"(?:\d+(?:[.,]\d+)?\s*[¼½¾⅓⅔⅛⅜⅝⅞]|\d+(?:\s+\d+)?/\d+|\d+(?:[.,]\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]|(?:one|two|three|four|five|six|seven|eight|nine|ten|half|quarter|an?)\b)"#
         let unit = #"(seconds?|secs?|s|minutes?|mins?|m|hours?|hrs?|h|days?|d)"#
         let expression =
-            #"(?:(?<![\p{L}\d./:])|(?<=\d[hm]))("# + n + #")(?:\s*(?:[-–—]|to)\s*("# + n
+            #"(?:(?<![\p{L}\d.,/:])|(?<=\d[hm]))("# + n + #")(?:\s*(?:[-–—]|to)\s*("# + n
             + #"))?(?:\s+an?)?[\s-]*"# + unit + #"(?!\p{L})"#
         return try! NSRegularExpression(pattern: expression, options: .caseInsensitive)
     }()
