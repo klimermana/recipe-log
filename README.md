@@ -1,6 +1,28 @@
 # Recipe Log
 
-A local kitchen notebook for macOS 15 and newer. Keep each cook as a batch, compare the results, and start the next one from whichever version you like.
+A local kitchen notebook for macOS 15 and newer, for perfecting the dishes you already love. Every cook is a numbered batch: write down what you changed, how it went and what to try next, then start the next batch from it and compare.
+
+![Reading a recipe: ingredients beside the method, with this batch's planned changes on top](docs/images/read.png)
+
+- **Batches, not versions of a document.** New Batch copies the last one and carries its "Try next time" into "Changes for this batch", so each batch says why it differs.
+- **Compare and History** diff ingredients, steps and tracked values between any two batches. Steps are matched by identity, so inserting one doesn't mark the rest as changed.
+- **Linked ingredients.** Method steps reference ingredients by ID (`[3]`, `[3:⅓]`), so amounts follow scaling and edits; type `@` to insert one.
+- **Tracked values** such as oil temperature or rest time, diffed between batches.
+- **Components.** Link an ingredient to another recipe (a chicken broth in a ramen) and record which batch you used.
+- **Notes while cooking.** Cooking notes, ideas for next time and dated tastings are bullet lists you can write in Read mode.
+- **Ingredient notes** for brands to use or avoid, shared by every recipe.
+- **Cooking timers** from durations in the method, scaling by multiplier or target yield, print, and JSON export.
+- Local only: SwiftData on your Mac, no account, no network, no dependencies.
+
+| Notes and tastings | Editing ingredients |
+| --- | --- |
+| ![Notes tab with bullet notes and tastings](docs/images/notes.png) | ![Edit mode with grouped ingredients](docs/images/edit.png) |
+
+| Ingredient notes | Dark mode |
+| --- | --- |
+| ![Ingredient notes panel with brands to use and avoid](docs/images/ingredient-notes.png) | ![Read mode in dark appearance](docs/images/read-dark.png) |
+
+Screenshots use invented demo recipes; regenerate them with `SCREENSHOTS=docs/images swift test --filter readmeScreenshots`.
 
 ## Run on a Mac
 

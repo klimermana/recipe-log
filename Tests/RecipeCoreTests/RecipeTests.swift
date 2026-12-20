@@ -257,7 +257,7 @@ func chili() -> Recipe {
     var recipe = chili()
     recipe.picture = Data([0xFF, 0xD8, 0xFF])
     var note = IngredientNote(" Gochugaru")
-    note.use = "Mother-in-law's\nTaekyung"
+    note.use = "Taekyung\nCrown"
     note.avoid = "Generic chili flakes"
     do {
         let library = try Library(url: folder.appendingPathComponent("Test.store"))
