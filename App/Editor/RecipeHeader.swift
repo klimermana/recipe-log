@@ -13,6 +13,7 @@ extension Editor {
                     .font(.caption.bold()).tracking(1.5).foregroundStyle(colors.paprika)
                 // Names and titles can be changed in either mode.
                 TextField("Recipe name", text: $journal.recipe.name).textFieldStyle(.plain).focused($naming)
+                    .accessibilityIdentifier("recipeName")
                     .font(.system(size: 36, weight: .bold, design: .serif))
                 if journal.isEditing || !journal.recipe.tags.isEmpty || tagging {
                     TextField("Add tags, separated by commas", text: $journal.recipe.tags).textFieldStyle(

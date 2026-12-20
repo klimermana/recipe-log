@@ -47,9 +47,9 @@ enum Panel: String, Identifiable {
     private(set) var reloadPending = false
     private(set) var recent = [String]()
     var current: Record? { records.first { $0.key == recipe.id } }
-    init(store: Library? = nil) {
+    init(store: Library? = nil, isolated: Bool = false) {
         do {
-            library = try store ?? Library()
+            library = try store ?? Library(memory: isolated)
             try reload()
             if let first = records.first(where: { !$0.archived }) { open(first) }
         } catch { self.error = error.localizedDescription }

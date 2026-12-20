@@ -14,8 +14,15 @@ import UniformTypeIdentifiers
 }
 @main struct RecipeLogApp: App {
     @NSApplicationDelegateAdaptor(ApplicationDelegate.self) private var delegate
-    @State private var journal = Journal()
-    @State private var timers = TimerBoard()
+    @State private var journal: Journal
+    @State private var timers: TimerBoard
+    init() {
+        let testing = CommandLine.arguments.contains("--isolated-ui-tests")
+        _journal = State(initialValue: Journal(isolated: testing))
+        _timers = State(
+            initialValue: TimerBoard(
+                defaults: testing ? UserDefaults(suiteName: "RecipeLogUI-" + UUID().uuidString)! : .standard))
+    }
     @Environment(\.scenePhase) private var phase
     var body: some Scene {
         Window("Recipe Log", id: "library") {

@@ -155,7 +155,7 @@ struct IngredientList: View {
                     Button("Add Ingredient", systemImage: "plus") { addRow(section.id) }.help(
                         "Add an ingredient here or drop rows here to append"
                     )
-                    .buttonStyle(.link).padding(.vertical, 9).frame(
+                    .accessibilityIdentifier("addIngredient").buttonStyle(.link).padding(.vertical, 9).frame(
                         maxWidth: .infinity, alignment: .leading
                     )
                     .ingredientZone(.append(section.id))

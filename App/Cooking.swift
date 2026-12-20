@@ -67,6 +67,7 @@ extension Editor {
     var cookingControls: some View {
         HStack {
             Toggle("Cook", systemImage: "frying.pan", isOn: $cookMode).toggleStyle(.button)
+                .accessibilityIdentifier("cookMode")
                 .help("Enlarge the recipe, check off ingredients and mark the current step")
             if cooking {
                 Toggle("Keep display awake", isOn: $preventSleep).help(

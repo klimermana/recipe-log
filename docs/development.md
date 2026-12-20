@@ -61,3 +61,8 @@ These timings exclude rendering and disk writes. For desktop validation, time co
   libraries and backups still load.
 - Keep commits small, focused and passing, with a conventional prefix (`feat:`, `fix:`, `docs:`, …).
   User-visible changes get a CHANGELOG entry; non-obvious choices get a DECISIONS.md entry.
+
+### Native UI tests
+
+Run `xcodebuild -project RecipeLog.xcodeproj -scheme RecipeLogUI -destination 'platform=macOS' test` in an interactive Mac session. XCUITest launches the app with `--isolated-ui-tests`, an in-memory library and independent timer defaults. The tests cover new recipe creation, cooking, comparison and keyboard focus after adding an ingredient. Keep the manual checks for input methods, VoiceOver, contrast, wake behavior, drag interactions and printing.
+

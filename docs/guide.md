@@ -65,3 +65,12 @@ Recipe Log beeps when a timer expires and requests Dock attention if the app is 
 In ingredient and method `@` suggestions, press ↓ to highlight the first result or ↑ to start at the last. Use either arrow to move, Return to accept, or Escape to dismiss without changing the text. Tab keeps moving between fields.
 
 Use ⌘F to search, ⌘E to switch between Read and Edit, ⇧⌘I for ingredient notes, ⌘Z and ⇧⌘Z for undo and redo, and ⌘P to print with or without notes.
+
+## Cooking and reviewing an experiment
+
+In Read mode, choose Cook above the recipe to enlarge the instructions. Check ingredients as you prepare them and click the number of the current step. Reset clears both. Progress is temporary and clears on leaving the batch. Keep display awake is optional and only applies while this cooking view is visible. The timer strip below the window returns to the original step. Finished timers show a bell and open the timer controls while the app is active.
+
+The triangle menu lists issues such as unused tracked values, invalid references, incomplete portions, quantities that stay unchanged during scaling and missing components. Select an issue to open the corresponding editor. A missing component batch must be explicitly replaced or unlinked.
+
+Use Space on a focused ingredient row to select it, then ⌘⌥↑ or ⌘⌥↓ to move selected ingredients within their groups. When editing an older batch, Start New Batch From Here copies that batch. Compare shows percentages for amounts with matching units and absolute differences for numeric times and temperatures in the same unit.
+
